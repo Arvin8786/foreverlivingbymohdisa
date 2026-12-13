@@ -91,7 +91,7 @@ function openProduct(id) {
 
 function backToProducts() {
     // always return to the product list, even after browsing through several related products
-    try { window.history.replaceState(null, '', window.location.pathname + (() => { const query = new URLSearchParams(location.search); query.delete('product'); return query.size ? '?' + query : ''; })()); } catch (e) { /* ignore */ }
+    try { window.history.replaceState(null, '', window.location.pathname + (() => { const query = new URLSearchParams(location.search); query.delete('product'); const rest = query.toString(); return rest ? '?' + rest : ''; })()); } catch (e) { /* ignore */ }
     activateTab('products');
     window.scrollTo(0, viewState.listScroll || 0);
 }
@@ -129,7 +129,7 @@ function renderProductPage(id) {
 
     box.innerHTML = `
     <div class="pd-wrap">
-        <nav class="pd-crumbs" aria-label="Breadcrumb"><a onclick="backToProducts()">&larr; All products</a> &nbsp;›&nbsp; <span>${esc(p.name)}</span></nav>
+        <nav class="pd-crumbs" aria-label="Breadcrumb"><a href="#" onclick="backToProducts(); return false;">&larr; All products</a> &nbsp;›&nbsp; <span>${esc(p.name)}</span></nav>
         <article class="pd-card">
             ${FestivalFX.cardOrnament(idx)}
             <div class="pd-media"><img src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG"></div>
@@ -213,6 +213,14 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('storage', event => {
         if (event.key === CART_STORAGE_KEY && catalogLoaded) { cart = StoreCore.restoreCart(event.newValue, products); updateCartDisplay(false); }
     });
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        if (document.getElementById('popup-modal')?.style.display === 'flex') togglePopup(true);
+        else if (document.getElementById('job-application-modal')?.style.display === 'flex') toggleJobModal(false);
+        else if (document.getElementById('cart-modal')?.style.display === 'flex') toggleCart(true);
+    });
+    document.getElementById('popup-modal')?.addEventListener('click', event => { if (event.target.id === 'popup-modal') togglePopup(true); });
+    document.getElementById('job-application-modal')?.addEventListener('click', event => { if (event.target.id === 'job-application-modal') toggleJobModal(false); });
     fetchData();
 });
 
@@ -318,7 +326,7 @@ function renderMainContentShell() {
             <section id="why-choose-us" class="dynamic-content-wrapper"></section>
             <section id="youtube-videos" class="dynamic-content-wrapper"></section>
             <section id="homepage-testimonies" class="dynamic-content-wrapper"><h2>What Our Customers Say</h2><div id="testimonies-container"></div></section>
-            <section id="homepage-featured-jobs" class="dynamic-content-wrapper"><h2>Join Our Team</h2><div id="featured-jobs-container"></div><a onclick="showTab('jobs')" class="btn btn-secondary" style="display: table; margin: 20px auto 0; max-width: 300px;">View All Career Opportunities</a></section>
+            <section id="homepage-featured-jobs" class="dynamic-content-wrapper"><h2>Join Our Team</h2><div id="featured-jobs-container"></div><a href="#" onclick="showTab('jobs'); return false;" class="btn btn-secondary" style="display: table; margin: 20px auto 0; max-width: 300px;">View All Career Opportunities</a></section>
         </div>
         <div id="products" class="tab-content"><div id="catalog-controls"></div><p id="catalog-count" role="status"></p><div id="product-list-container"></div></div>
         <div id="product-detail" class="tab-content"></div>
@@ -499,7 +507,7 @@ function renderJobs(jobs) {
             <div class="job-body">
                 <div class="job-details">
                     <div class="job-detail-item"><i class="fa-solid fa-location-dot"></i> <span>${esc(job.location)} | ${esc(job.type)}</span></div>
-                    <div class="job-detail-item"><i class="fa-solid fa-money-bill-wave"></i> <span>${esc(job.salary || '0')} RM</span></div>
+                    <div class="job-detail-item"><i class="fa-solid fa-money-bill-wave"></i> <span>${formatSalary(job.salary)}</span></div>
                     <div class="job-detail-item"><i class="fa-solid fa-house-user"></i> <span>${esc(job.accommodation)}</span></div>
                     <div class="job-detail-item"><i class="fa-solid fa-calendar-days"></i> <span>${esc(job.workDayPattern)}</span></div>
                 </div>
@@ -509,10 +517,18 @@ function renderJobs(jobs) {
         </div>`).join('');
 }
 
+// "RM 2,500" for numbers, the sheet text as written otherwise, and a clear note when it is empty
+function formatSalary(value) {
+    const text = String(value ?? '').trim();
+    if (!text || text === '0') return 'Salary discussed at interview';
+    if (/^\d+(\.\d+)?$/.test(text)) return 'RM ' + Number(text).toLocaleString('en-MY');
+    return esc(/rm/i.test(text) ? text : 'RM ' + text);
+}
+
 function buildEnquiryForm() {
     const container = document.getElementById('enquiries-form-content');
     if (!container) return;
-    container.innerHTML = `<h2>Send Us An Enquiry</h2><form id="enquiry-form" class="enquiry-form"><input type="text" id="enquiry-name" placeholder="Your Full Name" required><input type="email" id="enquiry-email" placeholder="Your Email Address" required><input type="tel" id="enquiry-phone" placeholder="Your Phone Number" required><select id="enquiry-type" required><option value="" disabled selected>Select Enquiry Type...</option><option value="General Question">General</option><option value="Product Support">Product</option></select><textarea id="enquiry-message" placeholder="Your Message" rows="6" required></textarea><button type="submit" class="btn btn-primary" style="width: 100%;">Submit</button><p id="enquiry-status"></p></form>`;
+    container.innerHTML = `<h2>Send Us An Enquiry</h2><form id="enquiry-form" class="enquiry-form"><input type="text" id="enquiry-name" aria-label="Your full name" autocomplete="name" placeholder="Your Full Name" required><input type="email" id="enquiry-email" aria-label="Your email address" autocomplete="email" placeholder="Your Email Address" required><input type="tel" id="enquiry-phone" aria-label="Your phone number" autocomplete="tel" placeholder="Your Phone Number" required><select id="enquiry-type" aria-label="Enquiry type" required><option value="" disabled selected>Select Enquiry Type...</option><option value="General Question">General</option><option value="Product Support">Product</option></select><textarea id="enquiry-message" aria-label="Your message" placeholder="Your Message" rows="6" required></textarea><button type="submit" class="btn btn-primary" style="width: 100%;">Submit</button><p id="enquiry-status" role="status"></p></form>`;
 }
 
 function buildCartModal() {
@@ -557,7 +573,7 @@ function buildCartModal() {
 function buildJobApplicationModal() {
     const container = document.getElementById('job-application-modal');
     if (!container) return;
-    container.innerHTML = `<div class="modal-content"><span class="close" onclick="toggleJobModal(false)">&times;</span><h2>Apply for <span id="job-modal-title"></span></h2><form id="job-application-form" class="enquiry-form"><input type="hidden" id="job-id-input"><input type="hidden" id="job-position-input"><input type="text" id="applicant-name" placeholder="Full Name" required><input type="email" id="applicant-email" placeholder="Email" required><input type="tel" id="applicant-phone" placeholder="Phone" required><input type="text" id="applicant-citizenship" placeholder="Citizenship" required><textarea id="applicant-message" placeholder="Tell us about yourself" rows="4"></textarea><label for="applicant-resume">Upload Resume (Mandatory)</label><input type="file" id="applicant-resume" required><button type="submit" class="btn btn-primary">Submit</button><p id="job-application-status"></p></form></div>`;
+    container.innerHTML = `<div class="modal-content"><button type="button" class="close" aria-label="Close application form" onclick="toggleJobModal(false)">&times;</button><h2>Apply for <span id="job-modal-title"></span></h2><form id="job-application-form" class="enquiry-form"><input type="hidden" id="job-id-input"><input type="hidden" id="job-position-input"><input type="text" id="applicant-name" aria-label="Applicant full name" autocomplete="name" placeholder="Full Name" required><input type="email" id="applicant-email" aria-label="Applicant email" autocomplete="email" placeholder="Email" required><input type="tel" id="applicant-phone" aria-label="Applicant phone" autocomplete="tel" placeholder="Phone" required><input type="text" id="applicant-citizenship" aria-label="Citizenship" placeholder="Citizenship" required><textarea id="applicant-message" aria-label="Tell us about yourself" placeholder="Tell us about yourself" rows="4"></textarea><label for="applicant-resume">Upload Resume (Mandatory)</label><input type="file" id="applicant-resume" accept=".pdf,.doc,.docx,image/jpeg,image/png" required><button type="submit" class="btn btn-primary">Submit</button><p id="job-application-status" role="status"></p></form></div>`;
 }
 
 function buildFabButtons() {
@@ -687,13 +703,13 @@ function updateCartDisplay(persist = true) {
             <div class="cart-item-details">
                 <strong>${esc(item.name)}</strong>
                 <div class="quantity-controls">
-                    <button class="quantity-btn" onclick="decreaseQuantity(${jsArg(item.id)})">-</button>
+                    <button type="button" class="quantity-btn" aria-label="Decrease quantity of ${esc(item.name)}" onclick="decreaseQuantity(${jsArg(item.id)})">-</button>
                     <span>${item.quantity}</span>
-                    <button class="quantity-btn" onclick="increaseQuantity(${jsArg(item.id)})">+</button>
+                    <button type="button" class="quantity-btn" aria-label="Increase quantity of ${esc(item.name)}" onclick="increaseQuantity(${jsArg(item.id)})">+</button>
                 </div>
             </div>
             <strong>RM ${(Number(item.price || 0) * Number(item.quantity || 1)).toFixed(2)}</strong>
-            <button class="remove-item-btn" aria-label="Remove item" onclick="removeItemFromCart(${jsArg(item.id)})"><i class="fa-solid fa-trash-can"></i></button>
+            <button type="button" class="remove-item-btn" aria-label="Remove ${esc(item.name)} from cart" onclick="removeItemFromCart(${jsArg(item.id)})"><i class="fa-solid fa-trash-can"></i></button>
         </div>`).join('');
 
     const subtotal = cart.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0);
@@ -1191,7 +1207,7 @@ async function handleMyAccountMenu(text) { return handleMainMenu(text); }
 function showTab(tabId) {
     // leaving a product page through the menu: drop its address so Back/refresh behave
     if (productRoute() !== null && tabId !== 'product-detail') {
-        try { window.history.replaceState(null, '', window.location.pathname + (() => { const query = new URLSearchParams(location.search); query.delete('product'); return query.size ? '?' + query : ''; })()); } catch (e) { /* ignore */ }
+        try { window.history.replaceState(null, '', window.location.pathname + (() => { const query = new URLSearchParams(location.search); query.delete('product'); const rest = query.toString(); return rest ? '?' + rest : ''; })()); } catch (e) { /* ignore */ }
     }
     activateTab(tabId);
 }
@@ -1252,7 +1268,7 @@ function applyMarketing(marketing, theme) {
 
 function buildPopupModal(message, imageUrl) {
     if (!message && !imageUrl) return;
-    if (sessionStorage.getItem('eshopPopupShown') === 'true') return;
+    try { if (sessionStorage.getItem('eshopPopupShown') === 'true') return; } catch { /* storage blocked: show it once per page load */ }
 
     const container = document.getElementById('popup-modal');
     if (!container) return;
@@ -1261,15 +1277,15 @@ function buildPopupModal(message, imageUrl) {
     if (imageUrl) {
         modalHTML = `
         <div class="modal-content" style="max-width: 500px; padding: 0;">
-             <button class="close" aria-label="Close" style="position: absolute; top: 10px; right: 20px; font-size: 30px; background: white; border-radius: 50%; width: 40px; height: 40px; opacity: 0.8;" onclick="togglePopup(true)">&times;</button>
-             <img src="${esc(imageUrl)}" style="width: 100%; border-radius: var(--border-radius);" onerror="this.parentElement.style.display='none'">
+             <button type="button" class="close" aria-label="Close" style="position: absolute; top: 10px; right: 20px; font-size: 30px; background: white; border-radius: 50%; width: 40px; height: 40px; opacity: 0.8;" onclick="togglePopup(true)">&times;</button>
+             <img src="${esc(StoreUI.image(imageUrl) || '')}" alt="${esc(message || 'Shop announcement')}" style="width: 100%; border-radius: var(--border-radius);" onerror="togglePopup(true)">
         </div>`;
     } else {
         modalHTML = `
         <div class="modal-content" style="max-width: 500px;">
             <div class="modal-header">
                 <h2>Welcome!</h2>
-                <button class="close" aria-label="Close" onclick="togglePopup(true)">&times;</button>
+                <button type="button" class="close" aria-label="Close" onclick="togglePopup(true)">&times;</button>
             </div>
             <div class="modal-body" style="padding: 30px; font-size: 1.1rem; text-align: center;">
                 ${esc(message)}
@@ -1279,7 +1295,7 @@ function buildPopupModal(message, imageUrl) {
 
     container.innerHTML = modalHTML;
     togglePopup(false);
-    sessionStorage.setItem('eshopPopupShown', 'true');
+    try { sessionStorage.setItem('eshopPopupShown', 'true'); } catch { /* storage blocked */ }
 }
 
 function togglePopup(hide = false) {

@@ -1235,3 +1235,22 @@ body.shop nav .nav-account-action:hover { background: #ffffff12; }
 #shop-account-notice:empty { display: none; }
 .cart-account-note { padding: 10px; margin: 0 0 12px; border-radius: 8px; background: #edf5ef; color: #315d3d; font-size: .8rem; }
 .cart-account-note a { text-decoration: underline; }
+
+/* ---- Agent admin dashboard stats ---- */
+.admin-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-bottom: 30px; }
+.admin-stats-grid > div { background: #fff; border: 1px solid #eee; padding: 20px; min-width: 0; }
+@media (max-width: 640px) { .admin-stats-grid { grid-template-columns: 1fr; gap: 12px; } }
+
+/* ---- "Proud product of ProEase Labs" mark ---- */
+.proease-mark { margin: 18px 0 0; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
+.proease-mark a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; text-decoration: none; color: var(--ink-500, #5b6b63); border: 1px solid var(--line, #e3e8e5) !important; transition: var(--t, all .2s ease); }
+.proease-mark a::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gold-500, #d4af37); }
+.proease-mark a strong { font-weight: 700; color: var(--brand-800, #113626); letter-spacing: .1em; }
+.proease-mark a:hover, .proease-mark a:focus-visible { color: var(--brand-800, #113626); border-color: var(--gold-500, #d4af37) !important; }
+body.shop footer .proease-mark a { color: rgba(255, 255, 255, .62); border-color: rgba(212, 175, 55, .35) !important; }
+body.shop footer .proease-mark a strong { color: var(--gold-300, #e8cf7a); }
+body.shop footer .proease-mark a:hover, body.shop footer .proease-mark a:focus-visible { color: #fff; border-color: var(--gold-300, #e8cf7a) !important; }
+body.portal #portal-view > .proease-mark { margin: 28px 0 24px; }
+
+/* Keyboard focus that is easy to see on links and buttons */
+body.shop #main-nav a:focus-visible, .pd-crumbs a:focus-visible, .product:focus-visible, .pd-mini:focus-visible { outline: 2px solid var(--gold-500, #d4af37); outline-offset: 3px; }

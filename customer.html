@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/webp" href="assets/logo.webp">
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body class="portal">
 
@@ -24,8 +24,8 @@
         <p><a href="index.html">Continue browsing as a guest</a></p>
 
         <form id="login-form">
-            <input type="email" id="customer-email-input" placeholder="Your email" autocomplete="username" required>
-            <input type="password" id="customer-password-input" placeholder="Password" autocomplete="current-password" required>
+            <input type="email" id="customer-email-input" aria-label="Email" placeholder="Your email" autocomplete="username" required>
+            <input type="password" id="customer-password-input" aria-label="Password" placeholder="Password" autocomplete="current-password" required>
             <button type="submit" id="login-btn" class="btn btn-primary"><i class="fa-solid fa-right-to-bracket"></i> Log in</button>
             <p id="login-status" role="status"></p><button type="button" id="retry-customer-session" class="btn btn-secondary hidden">Retry existing sign-in</button><button type="button" id="forget-customer-session" class="btn btn-secondary hidden">Sign out on this browser</button>
         </form>
@@ -39,28 +39,29 @@
         <form id="register-form" class="hidden">
             <h4>Set your password</h4>
             <p class="field-hint">Use the same email and phone number you gave when you placed an order.</p>
-            <input type="email" id="reg-email" placeholder="Email used on your order" required>
-            <input type="tel" id="reg-phone" placeholder="Phone number used on your order" required>
-            <input type="password" id="reg-password" placeholder="Choose a password (min 6 characters)" minlength="6" autocomplete="new-password" required>
+            <input type="email" id="reg-email" aria-label="Email used on your order" autocomplete="email" placeholder="Email used on your order" required>
+            <input type="tel" id="reg-phone" aria-label="Phone number used on your order" autocomplete="tel" placeholder="Phone number used on your order" required>
+            <input type="password" id="reg-password" aria-label="Choose a password" placeholder="Choose a password (min 6 characters)" minlength="6" autocomplete="new-password" required>
             <button type="submit" id="register-btn" class="btn btn-primary">Set password</button>
-            <p id="register-status"></p>
+            <p id="register-status" role="status"></p>
         </form>
 
         <form id="reset-form" class="hidden">
             <h4>Reset your password</h4>
             <div id="reset-step-1">
                 <p class="field-hint">Enter your email and we will send you a 6-digit code.</p>
-                <input type="email" id="reset-email" placeholder="Your email" required>
+                <input type="email" id="reset-email" aria-label="Email for password reset" autocomplete="email" placeholder="Your email" required>
                 <button type="button" id="reset-send-btn" class="btn btn-primary">Send code</button>
             </div>
             <div id="reset-step-2" class="hidden">
                 <p class="field-hint">Check your inbox (and spam folder) for the code.</p>
-                <input type="text" id="reset-code" placeholder="6-digit code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
-                <input type="password" id="reset-password" placeholder="New password (min 6 characters)" minlength="6" autocomplete="new-password">
+                <input type="text" id="reset-code" aria-label="6-digit code" placeholder="6-digit code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+                <input type="password" id="reset-password" aria-label="New password" placeholder="New password (min 6 characters)" minlength="6" autocomplete="new-password">
                 <button type="submit" id="reset-save-btn" class="btn btn-primary">Change password</button>
             </div>
-            <p id="reset-status"></p>
+            <p id="reset-status" role="status"></p>
         </form>
+        <p class="proease-mark"><a href="https://arvin8786.github.io/ProEase-Labs/" target="_blank" rel="noopener">Proud product of <strong>ProEase Labs</strong></a></p>
     </div>
 </div>
 
@@ -128,9 +129,10 @@
             <button id="change-pw-btn" class="btn btn-secondary"><i class="fa-solid fa-key"></i> Change password</button>
             <p id="pw-status" class="form-status"></p>
         </div>
-    </div>
+    <p class="proease-mark"><a href="https://arvin8786.github.io/ProEase-Labs/" target="_blank" rel="noopener">Proud product of <strong>ProEase Labs</strong></a></p>
 </div>
 
+<script src="compat.js?v=1"></script>
 <script src="config.js?v=1"></script>
 <script src="customer-auth.js?v=1"></script>
 <script src="store-core.js?v=2"></script>
@@ -373,9 +375,11 @@ async function renderMyRewards() {
         const res = await postToGoogleScript('getCustomerRewards', {});
         if (!res.success) { $('points-history-list').innerHTML = '<p>Could not load your points.</p>'; return; }
         $('points-balance').textContent = Number(res.balance || 0).toLocaleString();
-        $('points-rule').textContent = `Earn ${res.pointsPerRm} point for every RM1 you spend on products. Points are added once your payment is confirmed.`;
-        $('points-history-list').innerHTML = res.history.length
-            ? `<table><thead><tr><th>Date</th><th>Order</th><th>Activity</th><th class="num">Points</th><th class="num">Balance</th></tr></thead><tbody>${res.history.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.invoiceId) || '-'}</td><td>${esc(h.type === 'EARN' ? 'Earned' : h.type === 'REDEEM' ? 'Redeemed' : 'Adjustment')}${h.note ? ' <small>(' + esc(h.note) + ')</small>' : ''}</td><td class="num"><strong style="color:${h.points >= 0 ? 'var(--ok)' : 'var(--bad)'}">${h.points > 0 ? '+' : ''}${esc(h.points)}</strong></td><td class="num">${esc(h.balance)}</td></tr>`).join('')}</tbody></table>`
+        const rate = Number(res.pointsPerRm);
+        $('points-rule').textContent = Number.isFinite(rate) && rate > 0 ? `Earn ${rate} point${rate === 1 ? '' : 's'} for every RM1 you spend on products. Points are added once your payment is confirmed.` : 'Points are added once your payment is confirmed.';
+        const history = Array.isArray(res.history) ? res.history : [];
+        $('points-history-list').innerHTML = history.length
+            ? `<table><thead><tr><th>Date</th><th>Order</th><th>Activity</th><th class="num">Points</th><th class="num">Balance</th></tr></thead><tbody>${history.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.invoiceId) || '-'}</td><td>${esc(h.type === 'EARN' ? 'Earned' : h.type === 'REDEEM' ? 'Redeemed' : 'Adjustment')}${h.note ? ' <small>(' + esc(h.note) + ')</small>' : ''}</td><td class="num"><strong style="color:${h.points >= 0 ? 'var(--ok)' : 'var(--bad)'}">${h.points > 0 ? '+' : ''}${esc(h.points)}</strong></td><td class="num">${esc(h.balance)}</td></tr>`).join('')}</tbody></table>`
             : '<p>No points yet. Your first points arrive when your first order is paid.</p>';
     } catch (e) { if (!['SESSION_EXPIRED', 'SESSION_CHANGED'].includes(e.message)) $('points-history-list').innerHTML = '<p>Could not load your points.</p>'; }
 }
@@ -417,7 +421,7 @@ async function changePassword() {
 // Contact number comes from the AboutUs sheet (cell M2) via the server, so it never needs editing here.
 async function loadContactHelp() {
     try {
-        const r = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'cors', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'getContactInfo', data: {} }), redirect: 'follow' });
+        const r = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'cors', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'getContactInfo', data: {} }), redirect: 'follow', signal: AbortSignal.timeout(15000) });
         const c = await r.json();
         if (!c || !c.success) return;
         document.querySelectorAll('.help-line').forEach(el => {

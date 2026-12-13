@@ -593,3 +593,46 @@ test('customer receipts download only after verified payment and a refresh uses 
     await page.getByRole('button', { name: 'Refresh orders', exact: true }).click();
     await expect(receipt).toHaveCount(0);
 });
+
+test('the shop still loads and checks out on browsers without AbortSignal.timeout or crypto.randomUUID', async ({ page }) => {
+    await page.addInitScript(() => { delete AbortSignal.timeout; try { delete Crypto.prototype.randomUUID; } catch { /* ignore */ } });
+    const state = await setup(page); await loaded(page);
+    state.reply = { success: true, invoiceId: 'INV-OLD', totalAmount: 50, shippingFee: 10 };
+    await cart(page);
+    await page.getByRole('button', { name: 'Complete Order', exact: true }).click();
+    await expect(page.locator('#order-confirmation-view')).toContainText('INV-OLD');
+    expect(state.requests.find(r => r.action === 'logInitialOrder').data.requestId).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test('menu links work from the keyboard, Escape closes the cart and the ProEase Labs mark is shown', async ({ page }) => {
+    await setup(page); await loaded(page);
+    await expect(page.locator('footer .proease-mark')).toContainText('Proud product of ProEase Labs');
+    const collections = page.getByRole('link', { name: 'Collections', exact: true });
+    await collections.focus(); await page.keyboard.press('Enter');
+    await expect(page.locator('#products')).toHaveClass(/active/);
+    await page.evaluate(() => { addToCart('A1'); toggleCart(false); });
+    await expect(page.locator('#cart-modal')).toBeVisible();
+    await page.getByRole('button', { name: 'Increase quantity of Aloe cream', exact: true }).click();
+    await expect(page.locator('#cart-count')).toHaveText('2');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#cart-modal')).toBeHidden();
+});
+
+test('a welcome popup whose image fails to load does not leave the shop covered', async ({ page }) => {
+    const state = await setup(page);
+    state.catalog.marketingData = { PopupImageURL: 'missing-popup-image.jpg' };
+    await loaded(page);
+    await expect(page.locator('#popup-modal')).toBeHidden();
+    await page.getByRole('link', { name: 'Collections', exact: true }).click();
+    await expect(page.locator('#products')).toHaveClass(/active/);
+});
+
+test('customer and partner sign-in pages carry the ProEase Labs mark and labelled fields', async ({ page }) => {
+    await setup(page);
+    await page.goto('/customer.html');
+    await expect(page.getByRole('textbox', { name: 'Email', exact: true })).toBeVisible();
+    await expect(page.locator('#login-box .proease-mark')).toBeVisible();
+    await page.goto('/agent.html');
+    await expect(page.getByRole('textbox', { name: 'Agent ID', exact: true })).toBeVisible();
+    await expect(page.locator('#login-box .proease-mark')).toBeVisible();
+});
