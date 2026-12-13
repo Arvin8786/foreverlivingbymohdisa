@@ -21,6 +21,11 @@ Tests intercept account and catalog requests; they do not create production orde
 send messages, or verify the deployed backend's authorization. The normal-agent
 UI test checks visible controls and session propagation, not server permissions.
 
+`compat.js` loads first on every page and adds small fallbacks (`AbortSignal.timeout`,
+`crypto.randomUUID`, `Object.hasOwn`) so the shop, checkout and portals still work on
+older phones such as iOS 15 Safari. The footer and both sign-in pages carry a
+"Proud product of ProEase Labs" mark linking to the ProEase Labs site.
+
 ## Storefront features and data
 
 The catalog accepts `category`, `Category` or `ProductCategory`. Without an explicit
