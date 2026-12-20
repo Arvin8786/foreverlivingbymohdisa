@@ -1378,3 +1378,11 @@ body.shop nav ul { align-items: center; }
 .chart-wrap { position: relative; height: 320px; margin-top: 10px; }
 .product-item-selectable:focus-visible, body.portal nav .btn:focus-visible, .btn:focus-visible { outline: 2px solid var(--gold-500, #d4af37); outline-offset: 2px; }
 @media (max-width: 720px) { #toast-host { align-items: stretch; } .toast { max-width: none; } body.portal nav { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; } body.portal nav .btn { flex: 0 0 auto; white-space: nowrap; } }
+
+/* Direct assignment + commission summary */
+.open-order-actions { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.admin-assign-box { flex-wrap: wrap; justify-content: flex-end; }
+.assign-label { margin: 0; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-600, #9a7b17); }
+.admin-assign-box .btn:disabled { opacity: .5; cursor: not-allowed; }
+.admin-stats-grid > div strong { display: block; font-size: 1.3rem; color: var(--brand-800, #113626); }
+@media (max-width: 720px) { .open-order-actions { align-items: stretch; text-align: left; } .admin-assign-box { justify-content: flex-start; } }

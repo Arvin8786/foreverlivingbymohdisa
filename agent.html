@@ -23,7 +23,7 @@
 <script src="image-map.js?v=1"></script>
 <script src="store-ui.js?v=1"></script>
     <script defer src="vendor/chart.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body class="portal">
 <div id="login-view">
@@ -86,7 +86,8 @@
                 <h3>Marketplace</h3>
                 <button class="btn btn-secondary" onclick="renderOpenOrders()">Refresh List</button>
             </div>
-            <p style="color: #666; margin-bottom: 20px;">Available leads waiting for pickup.</p>
+            <p style="color: #666; margin-bottom: 12px;">Available leads waiting for pickup. <span id="open-orders-count" style="font-weight:600;"></span></p>
+            <input type="search" id="open-orders-search" aria-label="Search open orders" placeholder="Search by invoice, customer or item..." style="margin-bottom:16px;">
             <div id="open-orders-list">Loading...</div>
         </div>
     </div>
@@ -249,6 +250,11 @@ function esc(v) {
     return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 const money = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+const round2 = v => Math.round((money(v) + Number.EPSILON) * 100) / 100;
+const rm = v => 'RM ' + round2(v).toFixed(2);
+// Commission/target rates arrive either as a fraction (0.1) or a percentage (10); show one consistent percentage.
+const pctRate = v => { const n = money(v); return (n > 0 && n <= 1 ? n * 100 : n); };
+const pctText = v => { const n = pctRate(v); return (Math.round(n * 100) / 100).toString() + '%'; };
 
 // ---- Shipping (same rules as the shop and the server) ----
 function normaliseShippingRules(raw) { return StoreCore.normaliseShippingRules(raw); }
@@ -272,6 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('customer-dropdown').addEventListener('change', handleCustomerSelection);
     document.getElementById('submit-order-btn').addEventListener('click', submitOrder);
     document.getElementById('product-order-search').addEventListener('input', renderProductSelectionList);
+    document.getElementById('open-orders-search').addEventListener('input', drawOpenOrders);
     document.getElementById('save-profile-btn').addEventListener('click', saveProfile);
     document.getElementById('order-modal-close').addEventListener('click', closeOrderModal);
     document.getElementById('order-modal-cancel').addEventListener('click', closeOrderModal);
@@ -310,11 +317,6 @@ async function handleLogin() {
 
             await fetchPortalData();
             
-            if(currentAgent.isAdmin) {
-                const adminData = await postToGoogleScript('getAdminData', {});
-                if(adminData.success) allAgentsList = adminData.flatList || [];
-            }
-
             document.getElementById('login-view').classList.add('hidden');
             document.getElementById('portal-view').classList.remove('hidden');
             
@@ -335,65 +337,85 @@ async function handleLogin() {
     finally { btn.disabled = false; }
 }
 
+let openOrdersCache = [];
+async function ensureAgentList() {
+    if (!currentAgent || !currentAgent.isAdmin || allAgentsList.length) return;
+    try { const r = await postToGoogleScript('getAdminData', {}); if (r.success) allAgentsList = r.flatList || []; } catch (e) { /* assignment stays hidden */ }
+}
 async function renderOpenOrders() {
     const list = document.getElementById('open-orders-list');
-    list.innerHTML = '<p>Loading...</p>';
+    list.innerHTML = '<p class="loader">Loading...</p>';
     try {
+        await ensureAgentList();
         const res = await postToGoogleScript('getOpenOrders', {});
-        if (res.success && res.orders.length > 0) {
-            list.innerHTML = res.orders.map(o => {
-                let adminControls = '';
-                if(currentAgent.isAdmin && allAgentsList.length > 0) {
-                    const options = allAgentsList.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
-                    adminControls = `
-                    <div class="admin-assign-box">
-                        <span style="font-size:0.8rem; font-weight:700; color:var(--secondary-color);">ADMIN ASSIGN:</span>
-                        <select id="assign-select-${esc(o.invoiceId)}" aria-label="Agent to assign"><option value="">Choose agent</option>${options}</select>
-                        <button class="btn btn-secondary" style="padding:5px 10px; font-size:0.7rem;" onclick="adminAssignOrder(this.dataset.id)" data-id="${esc(o.invoiceId)}">GO</button>
-                    </div>`;
-                }
-                return `
-                <div class="open-order-card">
-                    <div class="open-order-info">
-                        <strong>${esc(o.invoiceId)}</strong> <span style="font-size:0.8rem; color:#999;">${esc(o.date)}</span><br>
-                        ${esc(o.customerName)}<br>
-                        ${o.items ? '<small>' + esc(o.items) + '</small><br>' : ''}
-                        RM ${esc(o.total)}
-                    </div>
-                    <div style="text-align:right;">
-                        <button class="btn btn-primary" onclick="pickOrder(this.dataset.id)" data-id="${esc(o.invoiceId)}">Pick Order</button>
-                        ${adminControls}
-                    </div>
-                </div>`;
-            }).join('');
-        } else { list.innerHTML = '<p>No open orders.</p>'; }
-    } catch(e) { list.innerHTML = '<p>Error loading orders.</p>'; }
+        if (!res.success) { list.innerHTML = `<p>${esc(res.message || 'Could not load open orders.')}</p>`; return; }
+        openOrdersCache = Array.isArray(res.orders) ? res.orders : [];
+        drawOpenOrders();
+    } catch(e) { if (e.message !== 'SESSION_EXPIRED') list.innerHTML = '<p>Error loading orders. Use Refresh List to try again.</p>'; }
 }
+function drawOpenOrders() {
+    const list = document.getElementById('open-orders-list');
+    const term = (document.getElementById('open-orders-search').value || '').trim().toLowerCase();
+    const shown = openOrdersCache.filter(o => !term || [o.invoiceId, o.customerName, o.items].some(v => String(v || '').toLowerCase().includes(term)));
+    document.getElementById('open-orders-count').textContent = openOrdersCache.length ? `${shown.length} of ${openOrdersCache.length} open` : '';
+    if (!openOrdersCache.length) { list.innerHTML = '<p>No open orders right now.</p>'; return; }
+    if (!shown.length) { list.innerHTML = '<p>No open orders match your search.</p>'; return; }
+    const canAssign = currentAgent.isAdmin && allAgentsList.length > 0;
+    const options = canAssign ? allAgentsList.map(a => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.id)})</option>`).join('') : '';
+    list.innerHTML = shown.map(o => {
+        const assign = canAssign ? `
+            <div class="admin-assign-box">
+                <label class="assign-label" for="assign-select-${esc(o.invoiceId)}">Assign directly to</label>
+                <select id="assign-select-${esc(o.invoiceId)}" data-id="${esc(o.invoiceId)}" onchange="this.parentNode.querySelector('button').disabled = !this.value"><option value="">Choose agent</option>${options}</select>
+                <button class="btn btn-secondary btn-sm" disabled onclick="adminAssignOrder(this.dataset.id, this)" data-id="${esc(o.invoiceId)}">Assign</button>
+            </div>` : '';
+        return `
+        <div class="open-order-card">
+            <div class="open-order-info">
+                <strong>${esc(o.invoiceId)}</strong> <span style="font-size:0.8rem; color:#999;">${esc(o.date)}</span><br>
+                ${esc(o.customerName)}<br>
+                ${o.items ? '<small>' + esc(o.items) + '</small><br>' : ''}
+                ${rm(o.total)}
+            </div>
+            <div class="open-order-actions">
+                <button class="btn btn-primary" onclick="pickOrder(this.dataset.id, this)" data-id="${esc(o.invoiceId)}">Pick for me</button>
+                ${assign}
+            </div>
+        </div>`;
+    }).join('');
+}
+function openOrderLabel(id) { const o = openOrdersCache.find(x => String(x.invoiceId) === String(id)); return o ? `${id} (${o.customerName || 'no customer'}, ${rm(o.total)})` : id; }
 
-async function pickOrder(id) {
-    if(!confirm("Pick this order?")) return;
+async function pickOrder(id, btn) {
+    if(!confirm(`Pick order ${openOrderLabel(id)} for yourself?`)) return;
+    if (btn) btn.disabled = true;
     try {
         const res = await postToGoogleScript('pickOrder', { invoiceId: id });
-        notify(res.message); if(res.success) { renderOpenOrders(); }
-    } catch(e) { if (e.message !== 'SESSION_EXPIRED') notify('Could not pick the order. Please try again.'); }
+        notify(res.message || (res.success ? 'Order picked.' : 'Could not pick the order.'), res.success ? 'ok' : 'err');
+        renderOpenOrders();
+    } catch(e) { if (btn) btn.disabled = false; if (e.message !== 'SESSION_EXPIRED') notify('Could not pick the order. Please try again.', 'err'); }
 }
 
-async function adminAssignOrder(id) {
-    const tid = document.getElementById(`assign-select-${id}`).value;
-    if(!tid) return notify("Select an agent.");
-    const tname = allAgentsList.find(a => a.id == tid)?.name || tid;
+async function adminAssignOrder(id, btn) {
+    const select = document.getElementById(`assign-select-${id}`);
+    const tid = select ? select.value : '';
+    if(!tid) return notify('Select an agent.', 'err');
+    const tname = allAgentsList.find(a => String(a.id) === String(tid))?.name || tid;
+    if (!confirm(`Assign order ${openOrderLabel(id)} directly to ${tname} (${tid})?`)) return;
+    if (btn) btn.disabled = true;
     try {
         const res = await postToGoogleScript('adminAssignOrder', { invoiceId: id, targetAgentId: tid, targetAgentName: tname });
-        notify(res.message); if(res.success) renderOpenOrders();
-    } catch(e) { if (e.message !== 'SESSION_EXPIRED') notify('Could not assign the order. Please try again.'); }
+        notify(res.message || (res.success ? `Order assigned to ${tname}.` : 'Could not assign the order.'), res.success ? 'ok' : 'err');
+        renderOpenOrders();
+    } catch(e) { if (btn) btn.disabled = false; if (e.message !== 'SESSION_EXPIRED') notify('Could not assign the order. Please try again.', 'err'); }
 }
 
 function renderProfile() {
     document.getElementById('prof-employeeName').value = currentProfile.employeeName || '';
     document.getElementById('prof-agentID').value = currentProfile.agentID || '';
     document.getElementById('prof-position').value = currentProfile.position || '';
-    document.getElementById('prof-commissionRate').value = `${(money(currentProfile.commissionRate) * 100).toFixed(2)}%`;
-    document.getElementById('prof-target').value = `RM ${money(currentProfile.target).toFixed(2)}`;
+    document.getElementById('prof-commissionRate').value = pctText(currentProfile.commissionRate);
+    document.getElementById('prof-target').value = rm(currentProfile.target);
     document.getElementById('prof-managerID').value = currentProfile.managerID || 'None';
     document.getElementById('prof-bankName').value = currentProfile.bankName || '';
     document.getElementById('prof-accountHolderName').value = currentProfile.accountHolderName || '';
@@ -442,7 +464,7 @@ async function renderTeam() {
     try {
         const res = await postToGoogleScript('getSubordinatesData', {});
         if(res.success) {
-            overrideEl.textContent = `RM ${money(res.totalOverride).toFixed(2)}`;
+            overrideEl.textContent = rm(res.totalOverride);
             list.innerHTML = res.subordinates.length ? res.subordinates.map(s => `<li>${esc(s.name)} (${esc(s.id)}) - ${esc(s.position)}</li>`).join('') : '<li>No subordinates found.</li>';
         } else { overrideEl.textContent = '—'; list.innerHTML = `<li>${esc(res.message || 'Could not load team data.')}</li>`; }
     } catch(e) { if (e.message !== 'SESSION_EXPIRED') { overrideEl.textContent = '—'; list.innerHTML = '<li style="color:var(--bad);">Error loading team data.</li>'; } }
@@ -454,9 +476,9 @@ async function renderAdminDashboard() {
     try {
         const res = await postToGoogleScript('getAdminData', {});
         if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-            document.getElementById('admin-total-sales').textContent = `RM ${money(res.grandTotalSales).toFixed(2)}`;
+            document.getElementById('admin-total-sales').textContent = rm(res.grandTotalSales);
             document.getElementById('admin-total-cc').textContent = money(res.grandTotalCC).toFixed(3);
-            document.getElementById('admin-agents-on-target').textContent = `${res.data.filter(a => a.targetAchieved >= 1).length} / ${res.data.length}`;
+            document.getElementById('admin-agents-on-target').textContent = `${res.data.filter(a => money(a.target) > 0 && targetPct(a.totalSales, a.target) >= 100).length} / ${res.data.filter(a => money(a.target) > 0).length}`;
             
             const teams = {}; const noMgr = [];
             res.data.forEach(a => { (a.managerId && a.managerId !== "") ? (teams[a.managerId] = teams[a.managerId] || []).push(a) : noMgr.push(a); });
@@ -472,12 +494,12 @@ async function renderAdminDashboard() {
                 data: { labels: res.data.map(a => a.name), datasets: [{ label: 'Sales (RM)', data: res.data.map(a => a.totalSales), backgroundColor: '#0f3d2e', borderRadius: 4 }] },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
             });
-        } else { div.innerHTML = `<p>${esc(res.success ? 'No sales data yet.' : (res.message || 'Could not load admin data.'))}</p>`; }
+        } else { ['admin-total-sales','admin-total-cc','admin-agents-on-target'].forEach(id => { document.getElementById(id).textContent = '—'; }); div.innerHTML = `<p>${esc(res.success ? 'No sales data yet.' : (res.message || 'Could not load admin data.'))}</p>`; }
     } catch(e) { if (e.message !== 'SESSION_EXPIRED') div.innerHTML = '<p style="color:var(--bad);">Error loading admin data.</p>'; }
 }
 
 function buildAdminTable(agents) {
-    return `<table><thead><tr><th>Name</th><th>Target</th><th>Sales</th><th>%</th></tr></thead><tbody>${agents.map(a => `<tr><td>${esc(a.name)}</td><td>RM ${money(a.target).toFixed(2)}</td><td>RM ${money(a.totalSales).toFixed(2)}</td><td style="color:${a.targetAchieved>=1?'green':'red'}">${(a.targetAchieved*100).toFixed(0)}%</td></tr>`).join('')}</tbody></table>`;
+    return `<table><thead><tr><th>Name</th><th>Target</th><th>Sales</th><th>%</th></tr></thead><tbody>${agents.map(a => `<tr><td>${esc(a.name)}</td><td>RM ${money(a.target).toFixed(2)}</td><td>RM ${money(a.totalSales).toFixed(2)}</td><td style="color:${targetPct(a.totalSales, a.target)>=100?'var(--ok)':'var(--bad)'}">${money(a.target) > 0 ? targetPct(a.totalSales, a.target).toFixed(0) + '%' : 'n/a'}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function showView(viewId) {
@@ -493,9 +515,11 @@ function showView(viewId) {
     if(typeof renderFunc === 'function') renderFunc();
 }
 
+// Percentage of target reached, computed here so a missing/zero target never gives NaN or Infinity
+function targetPct(sales, target) { const t = money(target); return t > 0 ? (money(sales) / t) * 100 : 0; }
 function renderTargetBar() {
-    const pct = Math.min(100, currentAgent.target > 0 ? (currentAgent.currentSales / currentAgent.target) * 100 : 0);
-    document.getElementById('target-bar-display').innerHTML = `<div style="font-size:0.8rem; color:#666;">Target: RM ${money(currentAgent.currentSales).toFixed(2)} / ${money(currentAgent.target).toFixed(2)} (${pct.toFixed(1)}%)</div><div class="target-bar-container"><div class="target-progress" style="width:${pct}%"></div></div>`;
+    const rawPct = targetPct(currentAgent.currentSales, currentAgent.target), pct = Math.min(100, rawPct);
+    document.getElementById('target-bar-display').innerHTML = `<div style="font-size:0.8rem; color:#666;">Target: ${rm(currentAgent.currentSales)} / ${round2(currentAgent.target).toFixed(2)} (${rawPct.toFixed(1)}%)</div><div class="target-bar-container"><div class="target-progress" style="width:${pct}%"></div></div>`;
 }
 
 function renderProducts() { 
@@ -520,7 +544,7 @@ function renderOrderSummary() {
     else {
         container.innerHTML = currentOrder.items.map(item => `
             <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px dashed #eee;">
-                <div><strong>${esc(item.name)}</strong><br><small style="color:var(--danger-color);">${item.customPrice < item.minPrice ? 'Price too low (min RM ' + money(item.minPrice).toFixed(2) + ')' : ''}</small></div>
+                <div><strong>${esc(item.name)}</strong> <span style="color:var(--ink-500);">${rm(item.customPrice * item.quantity)}</span><br><small style="color:var(--danger-color);">${item.customPrice < item.minPrice ? 'Price too low (min RM ' + money(item.minPrice).toFixed(2) + ')' : ''}</small></div>
                 <div style="display:flex; gap:5px;" data-id="${esc(item.id)}">
                     <input type="number" aria-label="Quantity" min="1" max="999" step="1" value="${item.quantity}" onchange="updateQuantity(this.parentNode.dataset.id, this.value)" style="width:50px; text-align:center;">
                     <input type="number" aria-label="Unit price" min="0" step="0.01" value="${item.customPrice}" onchange="updatePrice(this.parentNode.dataset.id, this.value)" style="width:70px; text-align:center;">
@@ -572,18 +596,18 @@ async function openOrder(id) {
 let lastFocus = null;
 function closeOrderModal() { const m = document.getElementById('order-modal'); m.style.display = 'none'; m.setAttribute('aria-hidden', 'true'); editingOrder = null; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
 function orderEditTotals() {
-    const sub = Math.round(editingOrder.items.reduce((s, i) => s + i.customPrice * i.quantity, 0) * 100) / 100;
+    const sub = round2(editingOrder.items.reduce((s, i) => s + round2(i.customPrice * i.quantity), 0));
     const ship = editingOrder.items.length ? calcShipping(sub) : 0;
-    return { sub, ship, total: sub + ship };
+    return { sub, ship, total: round2(sub + ship) };
 }
 function renderOrderModal() {
     const o = editingOrder, ro = o.editable ? '' : 'disabled';
     const t = orderEditTotals();
     const rows = o.items.map((i, idx) => `<tr>
-        <td><strong>${esc(i.name)}</strong><br><small>${esc(i.id)}</small>${i.minPrice > 0 && i.customPrice < i.minPrice ? `<br><span class="low-price">Below minimum RM ${i.minPrice.toFixed(2)}</span>` : ''}</td>
+        <td><strong>${esc(i.name)}</strong><br><small>${esc(i.id)}</small>${i.minPrice > 0 && i.customPrice < i.minPrice ? `<br><span class="low-price">Below minimum ${rm(i.minPrice)}</span>` : ''}</td>
         <td><input class="qty" type="number" min="1" max="999" step="1" value="${i.quantity}" ${ro} onchange="editOrderItem(${idx}, 'quantity', this.value)"></td>
         <td><input class="price" type="number" min="0" step="0.01" value="${i.customPrice}" ${ro} onchange="editOrderItem(${idx}, 'customPrice', this.value)"></td>
-        <td class="num">RM ${(i.customPrice * i.quantity).toFixed(2)}</td>
+        <td class="num">${rm(i.customPrice * i.quantity)}</td>
         <td>${o.editable ? `<button class="btn btn-ghost btn-sm" onclick="removeOrderItem(${idx})" aria-label="Remove">&times;</button>` : ''}</td></tr>`).join('');
     const addRow = o.editable ? `<div style="display:flex; gap:10px; margin-bottom:6px;"><select id="order-add-product" style="margin:0;"><option value="">+ Add a product...</option>${products.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (RM ${money(p.rsp).toFixed(2)})</option>`).join('')}</select><button class="btn btn-secondary" onclick="addOrderItem()">Add</button></div>` : '';
     document.getElementById('order-modal-body').innerHTML = `
@@ -660,7 +684,10 @@ function renderMyCommission() {
     postToGoogleScript('getAgentCommission', {}).then(res => {
         if (!res.success && !Array.isArray(res.records)) { list.innerHTML = `<p>${esc(res.message || 'Could not load commission.')}</p>`; return; }
         res.records = Array.isArray(res.records) ? res.records : [];
-        list.innerHTML = res.records.length ? `<table><thead><tr><th>Invoice</th><th>Type</th><th>Sales</th><th>Rate</th><th>Earned</th><th>Status</th></tr></thead><tbody>${res.records.map(r => `<tr><td>${esc(r.invoiceId)}</td><td>${r.overrideAmount>0?'Override':'Personal'}</td><td>${money(r.salesAmount).toFixed(2)}</td><td>${esc(r.commissionRate)}%</td><td><strong>${money(r.overrideAmount||r.commissionAmount).toFixed(2)}</strong></td><td>${esc(r.status)}</td></tr>`).join('')}</tbody></table>` : '<p>No commission records found.</p>';
+        const earned = r => round2(money(r.commissionAmount) + money(r.overrideAmount));
+        const tot = res.records.reduce((t, r) => { t.all += earned(r); if (/paid/i.test(String(r.status))) t.paid += earned(r); else t.pending += earned(r); return t; }, { all: 0, paid: 0, pending: 0 });
+        const summary = `<div class="admin-stats-grid" style="margin-bottom:18px;"><div><label>Total earned</label><strong>${rm(tot.all)}</strong></div><div><label>Paid out</label><strong>${rm(tot.paid)}</strong></div><div><label>Not yet paid</label><strong>${rm(tot.pending)}</strong></div></div>`;
+        list.innerHTML = res.records.length ? summary + `<div class="table-scroll"><table><thead><tr><th>Invoice</th><th>Type</th><th class="num">Sales</th><th class="num">Rate</th><th class="num">Earned</th><th>Status</th></tr></thead><tbody>${res.records.map(r => `<tr><td>${esc(r.invoiceId)}</td><td>${money(r.overrideAmount) > 0 && money(r.commissionAmount) > 0 ? 'Personal + Override' : money(r.overrideAmount) > 0 ? 'Override' : 'Personal'}</td><td class="num">${round2(r.salesAmount).toFixed(2)}</td><td class="num">${pctText(r.commissionRate)}</td><td class="num"><strong>${earned(r).toFixed(2)}</strong></td><td>${esc(r.status)}</td></tr>`).join('')}</tbody></table></div>` : '<p>No commission records found.</p>';
     }).catch(e => { if (e.message !== 'SESSION_EXPIRED') list.innerHTML = '<p>Error loading commission.</p>'; });
 }
 function renderCreateOrder() { if (currentOrder.items.length) { renderOrderSummary(); return; } resetCreateOrder(); }
@@ -697,13 +724,13 @@ function addProductToOrder(id) {
 function removeItemFromOrder(id) { currentOrder.items = currentOrder.items.filter(i => String(i.id) !== String(id)); renderOrderSummary(); }
 function updateQuantity(id, qty) { const i = currentOrder.items.find(x => String(x.id) === String(id)); if(i) i.quantity = Math.min(999, Math.max(1, parseInt(qty, 10) || 1)); renderOrderSummary(); }
 function updatePrice(id, pr) { const i = currentOrder.items.find(x => String(x.id) === String(id)); if(i) i.customPrice = Math.max(0, Math.round((parseFloat(pr) || 0) * 100) / 100); renderOrderSummary(); }
-function orderSubtotal() { return Math.round(currentOrder.items.reduce((s, i) => s + (i.customPrice * i.quantity), 0) * 100) / 100; }
+function orderSubtotal() { return round2(currentOrder.items.reduce((s, i) => s + round2(i.customPrice * i.quantity), 0)); }
 function calculateTotals() {
     const sub = orderSubtotal();
     const ship = currentOrder.items.length ? calcShipping(sub) : 0;
     document.getElementById('summary-subtotal').textContent = `RM ${sub.toFixed(2)}`;
     document.getElementById('summary-shipping').textContent = `RM ${ship.toFixed(2)}`;
-    document.getElementById('summary-total').textContent = `RM ${(sub+ship).toFixed(2)}`;
+    document.getElementById('summary-total').textContent = rm(sub + ship);
 }
 async function submitOrder() {
     const btn = document.getElementById('submit-order-btn');

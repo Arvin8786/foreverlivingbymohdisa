@@ -662,3 +662,43 @@ test('agent portal keeps the basket between tabs, clears the old customer for a 
     await expect(page.locator('.toast').first()).toContainText('Customer name and phone are required');
     expect(problems.filter(p => !/Failed to load resource|ERR_/.test(p))).toEqual([]);
 });
+
+test('admin can assign an open order directly to an agent; agent totals and commission figures are computed safely', async ({ page }) => {
+    await setup(page);
+    const calls = []; page.on('dialog', d => d.accept());
+    await page.route(/script\.google\.com/, async route => {
+        const body = JSON.parse(route.request().postData() || '{}'); calls.push(body);
+        const r = {
+            verifyAgent: { success: true, token: 'admin-session', agent: { name: 'Boss', id: 'AD1' }, target: 100, currentSales: 120, profile: { commissionRate: 0.1, target: 100 }, isAdmin: true, isManager: false },
+            getAdminData: { success: true, flatList: [{ id: 'AG7', name: 'Sam' }], data: [{ name: 'Zero', target: 0, totalSales: 50, targetAchieved: 0 }, { name: 'Sam', target: 100, totalSales: 120.1, managerId: '' }], grandTotalSales: 170.1, grandTotalCC: 1 },
+            getOpenOrders: { success: true, orders: [{ invoiceId: 'INV1', customerName: 'Ann', total: '19.999', date: 'today', items: 'Gel' }, { invoiceId: 'INV2', customerName: 'Bob', total: 5 }] },
+            adminAssignOrder: { success: true, message: 'Assigned.' },
+            getAgentCommission: { success: true, records: [{ invoiceId: 'A', commissionAmount: 1.005, overrideAmount: 2, commissionRate: 10, salesAmount: 10, status: 'Paid' }, { invoiceId: 'B', commissionAmount: 3, overrideAmount: 0, commissionRate: 0.1, salesAmount: 30, status: 'Pending' }] }
+        }[body.action];
+        return r ? route.fulfill({ json: r }) : route.fallback();
+    });
+    await page.goto('/agent.html');
+    await page.locator('#agent-id-input').fill('AD1'); await page.locator('#agent-password-input').fill('pw');
+    await page.locator('#login-btn').click();
+    await expect(page.locator('#target-bar-display')).toContainText('120.0%');
+    await expect(page.locator('#prof-commissionRate')).toHaveValue('10%');
+    await expect(page.locator('.open-order-card')).toHaveCount(2);
+    await expect(page.locator('.open-order-card').first()).toContainText('RM 20.00');
+    await page.locator('#open-orders-search').fill('bob');
+    await expect(page.locator('.open-order-card')).toHaveCount(1);
+    await page.locator('#open-orders-search').fill('');
+    const card = page.locator('.open-order-card').first();
+    await expect(card.getByRole('button', { name: 'Assign' })).toBeDisabled();
+    await card.locator('select').selectOption('AG7');
+    await card.getByRole('button', { name: 'Assign' }).click();
+    await expect(page.locator('.toast').first()).toContainText('Assigned.');
+    expect(calls.find(c => c.action === 'adminAssignOrder').data).toMatchObject({ invoiceId: 'INV1', targetAgentId: 'AG7', targetAgentName: 'Sam' });
+    await page.locator('#nav-my-commission-btn').click();
+    await expect(page.locator('#my-commission-list')).toContainText('Total earned');
+    await expect(page.locator('#my-commission-list')).toContainText('RM 6.01');
+    await expect(page.locator('#my-commission-list')).toContainText('Personal + Override');
+    await page.locator('#nav-admin-dashboard-btn').click();
+    await expect(page.locator('#admin-agents-on-target')).toHaveText('1 / 1');
+    await expect(page.locator('#admin-data-table')).toContainText('n/a');
+    await expect(page.locator('#admin-data-table')).not.toContainText('NaN');
+});
