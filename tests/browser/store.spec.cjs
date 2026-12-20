@@ -636,3 +636,29 @@ test('customer and partner sign-in pages carry the ProEase Labs mark and labelle
     await expect(page.getByRole('textbox', { name: 'Agent ID', exact: true })).toBeVisible();
     await expect(page.locator('#login-box .proease-mark')).toBeVisible();
 });
+
+test('agent portal keeps the basket between tabs, clears the old customer for a new one, and uses toasts instead of alert boxes', async ({ page }) => {
+    await setup(page);
+    const problems = []; page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); }); page.on('dialog', d => { problems.push('dialog:' + d.message()); d.dismiss(); });
+    await page.route(/script\.google\.com/, async route => {
+        const body = JSON.parse(route.request().postData() || '{}');
+        if (body.action !== 'getPortalData') return route.fallback();
+        return route.fulfill({ json: { success: true, products: [{ id: 'P1', name: 'Aloe Gel', rsp: 50, cc: 0.1, minPrice: 40 }], customers: [{ pac: 'C1', name: 'Old Customer', phone: '012' }], shippingRules: [] } });
+    });
+    await page.goto('/agent.html');
+    await page.locator('#agent-id-input').fill('AG1'); await page.locator('#agent-password-input').fill('test-password');
+    await page.locator('#login-btn').click();
+    await expect(page.locator('#portal-view')).toBeVisible();
+    await page.locator('#nav-create-order-btn').click();
+    await page.locator('.product-item-selectable').first().click();
+    await expect(page.locator('#summary-items-list')).toContainText('Aloe Gel');
+    await page.locator('#nav-products-btn').click();
+    await page.locator('#nav-create-order-btn').click();
+    await expect(page.locator('#summary-items-list')).toContainText('Aloe Gel');
+    await page.locator('#customer-dropdown').selectOption('C1');
+    await page.locator('#new-customer-btn').click();
+    await expect(page.locator('#customer-dropdown')).toHaveValue('');
+    await page.locator('#submit-order-btn').click();
+    await expect(page.locator('.toast').first()).toContainText('Customer name and phone are required');
+    expect(problems.filter(p => !/Failed to load resource|ERR_/.test(p))).toEqual([]);
+});

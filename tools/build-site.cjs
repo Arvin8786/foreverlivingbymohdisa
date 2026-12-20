@@ -20,6 +20,7 @@ async function build({ catalog, siteUrl, outDir }) {
         if (/\.(html|js|css|jpg|png|webp)$/.test(name)) await fs.copyFile(path.join(root, name), path.join(site, name));
     }
     await fs.cp(path.join(root, 'assets'), path.join(site, 'assets'), { recursive: true });
+    await fs.cp(path.join(root, 'vendor'), path.join(site, 'vendor'), { recursive: true });
     const home = new URL('index.html', base).href;
     const urls = [base.href, new URL('products/', base).href];
     for (const p of products) {

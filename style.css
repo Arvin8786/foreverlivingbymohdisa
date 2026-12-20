@@ -1367,3 +1367,14 @@ body.shop nav ul { align-items: center; }
     .proease-mark { font-size: .66rem; letter-spacing: .05em; }
     .proease-mark a { padding: 6px 12px; }
 }
+
+/* ---- Agent portal upgrade ---- */
+#toast-host { position: fixed; z-index: 3000; right: 16px; bottom: 16px; left: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.toast { pointer-events: auto; max-width: 420px; padding: 13px 18px; border-radius: 10px; font-size: .92rem; line-height: 1.45; color: #fff; background: var(--brand-800, #113626); border-left: 4px solid var(--gold-500, #d4af37); box-shadow: 0 12px 30px rgba(0, 0, 0, .28); white-space: pre-line; animation: flRise .25s var(--ease, ease); transition: opacity .3s, transform .3s; }
+.toast-err { background: #7f1d1d; border-left-color: #fca5a5; }
+.toast-out { opacity: 0; transform: translateY(8px); }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-scroll table { min-width: 520px; }
+.chart-wrap { position: relative; height: 320px; margin-top: 10px; }
+.product-item-selectable:focus-visible, body.portal nav .btn:focus-visible, .btn:focus-visible { outline: 2px solid var(--gold-500, #d4af37); outline-offset: 2px; }
+@media (max-width: 720px) { #toast-host { align-items: stretch; } .toast { max-width: none; } body.portal nav { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; } body.portal nav .btn { flex: 0 0 auto; white-space: nowrap; } }

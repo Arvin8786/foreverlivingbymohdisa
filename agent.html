@@ -4,6 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#0f3d2e">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
     <title>Business Partner Portal | Forever Living by Muhd Isa</title>
     
     <!-- Fonts -->
@@ -12,15 +15,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
     
     <!-- Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
     <link rel="icon" type="image/webp" href="assets/logo.webp">
     <script src="compat.js?v=1"></script>
     <script src="config.js?v=1"></script>
 <script src="store-core.js?v=2"></script>
 <script src="image-map.js?v=1"></script>
 <script src="store-ui.js?v=1"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@3.7.1/dist/chart.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=10">
+    <script defer src="vendor/chart.min.js"></script>
+    <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body class="portal">
 <div id="login-view">
@@ -44,9 +47,11 @@
         <h2>Security Update</h2>
         <p id="change-view-agent-id" style="font-weight: 600; color: var(--primary-color);"></p>
         <p>Please update your default password to continue.</p>
+        <form id="change-password-form">
         <input type="password" id="new-password-input" aria-label="New password" autocomplete="new-password" placeholder="New Password" required>
         <input type="password" id="confirm-password-input" aria-label="Confirm new password" autocomplete="new-password" placeholder="Confirm New Password" required>
-        <button id="change-password-btn" class="btn btn-primary" style="width:100%;">Update Password</button>
+        <button type="submit" id="change-password-btn" class="btn btn-primary" style="width:100%;">Update Password</button>
+        </form>
         <p id="password-change-status" role="status" style="margin-top: 15px;"></p>
     </div>
 </div>
@@ -64,7 +69,7 @@
         </div>
     </header>
 
-    <nav>
+    <nav aria-label="Portal sections">
         <button id="nav-open-orders-btn" class="btn active"><i class="fa-solid fa-inbox"></i> Open Orders</button>
         <button id="nav-create-order-btn" class="btn"><i class="fa-solid fa-circle-plus"></i> New Order</button>
         <button id="nav-products-btn" class="btn"><i class="fa-solid fa-box-open"></i> Products</button>
@@ -94,10 +99,10 @@
                     <select id="customer-dropdown" aria-label="Existing customer"></select>
                     <button id="new-customer-btn" class="btn btn-secondary" style="width:100%; margin-top:10px;">New Customer</button>
                     <div id="new-customer-form" class="hidden" style="margin-top: 20px;">
-                        <input type="text" id="new-customer-name" placeholder="Full name *">
-                        <input type="email" id="new-customer-email" placeholder="Email">
-                        <input type="tel" id="new-customer-phone" placeholder="Phone / WhatsApp *">
-                        <textarea id="new-customer-address" placeholder="Address" rows="2"></textarea>
+                        <input type="text" id="new-customer-name" aria-label="Customer full name" placeholder="Full name *">
+                        <input type="email" id="new-customer-email" aria-label="Customer email" placeholder="Email">
+                        <input type="tel" id="new-customer-phone" aria-label="Customer phone" placeholder="Phone / WhatsApp *">
+                        <textarea id="new-customer-address" aria-label="Customer address" placeholder="Address" rows="2"></textarea>
                     </div>
                 </div>
                 <div class="card">
@@ -118,7 +123,8 @@
                     <label for="order-remarks">Special remarks (shown on the invoice)</label>
                     <textarea id="order-remarks" rows="2" maxlength="500" placeholder="e.g. deliver after 5pm, gift wrap"></textarea>
                     <label for="payment-proof">Payment proof</label>
-                    <input type="file" id="payment-proof" accept="image/jpeg,image/png,image/webp,application/pdf">
+                    <input type="file" id="payment-proof" aria-describedby="proof-hint" accept="image/jpeg,image/png,image/webp,application/pdf">
+                    <small id="proof-hint" style="display:block;color:var(--ink-500);margin-bottom:10px;">JPG, PNG, WEBP or PDF, up to 4 MB.</small>
                     <button id="submit-order-btn" class="btn btn-primary" style="width:100%;">Submit Order</button>
                     <p id="submit-status" style="text-align: center; margin-top: 10px; font-weight: 600;"></p>
                 </div>
@@ -128,7 +134,7 @@
 
     <div id="products-view" class="view hidden card">
         <h3>Product Catalog</h3>
-        <table><thead><tr><th>SKU</th><th>Name</th><th>RSP (RM)</th><th>CC</th></tr></thead><tbody id="product-catalog-table"></tbody></table>
+        <div class="table-scroll"><table><thead><tr><th>SKU</th><th>Name</th><th>RSP (RM)</th><th>CC</th></tr></thead><tbody id="product-catalog-table"></tbody></table></div>
     </div>
 
     <div id="my-orders-view" class="view hidden card">
@@ -195,14 +201,14 @@
                 <div id="admin-agents-on-target" style="font-size:1.5rem; font-weight:700; color:var(--accent-color);">...</div>
             </div>
         </div>
-        <canvas id="performanceChart" height="100"></canvas>
+        <div class="chart-wrap"><canvas id="performanceChart" aria-label="Sales by agent" role="img"></canvas></div>
         <h4 style="margin-top:40px;">Detailed Breakdown</h4>
         <div id="admin-data-table" style="margin-top:20px;"></div>
     </div>
 </div>
 
 <div id="order-modal" class="modal" aria-hidden="true">
-    <div class="modal-content">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
         <div class="modal-header">
             <h2 id="order-modal-title">Order</h2>
             <button class="close" id="order-modal-close" aria-label="Close">&times;</button>
@@ -228,6 +234,17 @@ let products = [], customers = [], shippingRules = [], currentAgent = null, curr
 let currentProfile = {}, canEditProfile = false, allAgentsList = [], sessionToken = null;
 
 // Escape anything that came from the sheet before putting it into HTML
+// Non-blocking message that replaces the browser's alert() boxes
+function notify(message, type) {
+    let host = document.getElementById('toast-host');
+    if (!host) { host = document.createElement('div'); host.id = 'toast-host'; host.setAttribute('role', 'status'); host.setAttribute('aria-live', 'polite'); document.body.appendChild(host); }
+    const el = document.createElement('div');
+    if (!type) type = /could not|error|failed|required|must |below|select|not match|at least|expired/i.test(String(message)) ? 'err' : 'ok';
+    el.className = 'toast toast-' + type;
+    el.textContent = String(message === undefined || message === null ? '' : message);
+    host.appendChild(el);
+    setTimeout(() => { el.classList.add('toast-out'); setTimeout(() => el.remove(), 300); }, Math.min(9000, 3500 + el.textContent.length * 40));
+}
 function esc(v) {
     return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -239,6 +256,7 @@ function calcShipping(subtotal) { return StoreCore.calcShipping(subtotal, shippi
 
 document.addEventListener('DOMContentLoaded', () => {
     loadContactHelp();
+    try { const n = sessionStorage.getItem('fl-agent-notice'); if (n) { sessionStorage.removeItem('fl-agent-notice'); notify(n, 'ok'); } } catch (e) {}
     document.getElementById('login-form').addEventListener('submit', (event) => { event.preventDefault(); handleLogin(); });
     document.getElementById('logout-btn').addEventListener('click', handleLogout);
     document.getElementById('refresh-data-btn').addEventListener('click', refreshPageData);
@@ -249,11 +267,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if(btn) btn.addEventListener('click', () => showView(`${n}-view`));
     });
 
-    document.getElementById('change-password-btn').addEventListener('click', handleChangePassword);
+    document.getElementById('change-password-form').addEventListener('submit', e => { e.preventDefault(); handleChangePassword(); });
     document.getElementById('new-customer-btn').addEventListener('click', handleNewCustomerToggle);
     document.getElementById('customer-dropdown').addEventListener('change', handleCustomerSelection);
     document.getElementById('submit-order-btn').addEventListener('click', submitOrder);
-    document.getElementById('product-order-search').addEventListener('keyup', renderProductSelectionList);
+    document.getElementById('product-order-search').addEventListener('input', renderProductSelectionList);
     document.getElementById('save-profile-btn').addEventListener('click', saveProfile);
     document.getElementById('order-modal-close').addEventListener('click', closeOrderModal);
     document.getElementById('order-modal-cancel').addEventListener('click', closeOrderModal);
@@ -356,18 +374,18 @@ async function pickOrder(id) {
     if(!confirm("Pick this order?")) return;
     try {
         const res = await postToGoogleScript('pickOrder', { invoiceId: id });
-        alert(res.message); if(res.success) { renderOpenOrders(); }
-    } catch(e) { if (e.message !== 'SESSION_EXPIRED') alert('Could not pick the order. Please try again.'); }
+        notify(res.message); if(res.success) { renderOpenOrders(); }
+    } catch(e) { if (e.message !== 'SESSION_EXPIRED') notify('Could not pick the order. Please try again.'); }
 }
 
 async function adminAssignOrder(id) {
     const tid = document.getElementById(`assign-select-${id}`).value;
-    if(!tid) return alert("Select an agent.");
+    if(!tid) return notify("Select an agent.");
     const tname = allAgentsList.find(a => a.id == tid)?.name || tid;
     try {
         const res = await postToGoogleScript('adminAssignOrder', { invoiceId: id, targetAgentId: tid, targetAgentName: tname });
-        alert(res.message); if(res.success) renderOpenOrders();
-    } catch(e) { if (e.message !== 'SESSION_EXPIRED') alert('Could not assign the order. Please try again.'); }
+        notify(res.message); if(res.success) renderOpenOrders();
+    } catch(e) { if (e.message !== 'SESSION_EXPIRED') notify('Could not assign the order. Please try again.'); }
 }
 
 function renderProfile() {
@@ -407,13 +425,13 @@ async function saveProfile() {
     };
     try {
         const res = await postToGoogleScript('updateAgentProfile', payload);
-        alert(res.message || (res.success ? 'Saved.' : 'Could not save.'));
+        notify(res.message || (res.success ? 'Saved.' : 'Could not save.'));
         if(res.success) {
             currentProfile.bankName = payload.bankName;
             currentProfile.accountHolderName = payload.accountHolderName;
             currentProfile.accountNumber = payload.accountNumber;
         }
-    } catch(e) { if (e.message !== 'SESSION_EXPIRED') alert("An error occurred."); }
+    } catch(e) { if (e.message !== 'SESSION_EXPIRED') notify("An error occurred."); }
     finally { btn.textContent = "Save Changes"; btn.disabled = false; }
 }
 
@@ -451,8 +469,8 @@ async function renderAdminDashboard() {
             if(performanceChartInstance) performanceChartInstance.destroy();
             if (typeof Chart === 'function') performanceChartInstance = new Chart(document.getElementById('performanceChart'), {
                 type: 'bar',
-                data: { labels: res.data.map(a => a.name), datasets: [{ label: 'Sales (RM)', data: res.data.map(a => a.totalSales), backgroundColor: '#0f3d2e' }] },
-                options: { responsive: true }
+                data: { labels: res.data.map(a => a.name), datasets: [{ label: 'Sales (RM)', data: res.data.map(a => a.totalSales), backgroundColor: '#0f3d2e', borderRadius: 4 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
             });
         } else { div.innerHTML = `<p>${esc(res.success ? 'No sales data yet.' : (res.message || 'Could not load admin data.'))}</p>`; }
     } catch(e) { if (e.message !== 'SESSION_EXPIRED') div.innerHTML = '<p style="color:var(--bad);">Error loading admin data.</p>'; }
@@ -466,7 +484,9 @@ function showView(viewId) {
     document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
     document.querySelectorAll('nav .btn').forEach(b => b.classList.remove('active'));
     document.getElementById(viewId).classList.remove('hidden');
-    document.getElementById(`nav-${viewId.replace('-view','-btn')}`).classList.add('active');
+    document.querySelectorAll('nav .btn').forEach(b => b.removeAttribute('aria-current'));
+    const activeBtn = document.getElementById(`nav-${viewId.replace('-view','-btn')}`);
+    activeBtn.classList.add('active'); activeBtn.setAttribute('aria-current', 'page');
     
     const viewName = viewId.replace('-view', '').replace(/-(\w)/g, (g) => g[1].toUpperCase());
     const renderFunc = window[`render${viewName.charAt(0).toUpperCase() + viewName.slice(1)}`];
@@ -485,8 +505,8 @@ function renderProductSelectionList() {
     const term = document.getElementById('product-order-search').value.toLowerCase();
     const filtered = products.filter(p => p.name.toLowerCase().includes(term) || String(p.id).toLowerCase().includes(term));
     document.getElementById('product-selection-list').innerHTML = filtered.length ? filtered.map(p => `
-        <div class="product-item-selectable" onclick="addProductToOrder(this.dataset.id)" data-id="${esc(p.id)}">
-            <img src="${esc(StoreUI.image(p.image || 'FL.jpg'))}" loading="lazy" decoding="async" onerror="this.style.display='none'">
+        <div class="product-item-selectable" role="button" tabindex="0" onclick="addProductToOrder(this.dataset.id)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();addProductToOrder(this.dataset.id);}" data-id="${esc(p.id)}">
+            <img alt="" src="${esc(StoreUI.image(p.image || 'FL.jpg'))}" loading="lazy" decoding="async" onerror="this.style.display='none'">
             <div><strong>${esc(p.name)} (${esc(p.id)})</strong><p style="font-size:0.8rem">RSP: RM ${money(p.rsp).toFixed(2)}</p></div>
             <button class="btn btn-primary" style="margin-left:auto; padding:5px 10px; font-size:0.7rem;">ADD</button>
         </div>`).join('') : "<p>No products.</p>";
@@ -502,9 +522,9 @@ function renderOrderSummary() {
             <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px dashed #eee;">
                 <div><strong>${esc(item.name)}</strong><br><small style="color:var(--danger-color);">${item.customPrice < item.minPrice ? 'Price too low (min RM ' + money(item.minPrice).toFixed(2) + ')' : ''}</small></div>
                 <div style="display:flex; gap:5px;" data-id="${esc(item.id)}">
-                    <input type="number" min="1" max="999" step="1" value="${item.quantity}" onchange="updateQuantity(this.parentNode.dataset.id, this.value)" style="width:50px; text-align:center;">
-                    <input type="number" min="0" step="0.01" value="${item.customPrice}" onchange="updatePrice(this.parentNode.dataset.id, this.value)" style="width:70px; text-align:center;">
-                    <button onclick="removeItemFromOrder(this.parentNode.dataset.id)" style="background:none; border:none; color:red; cursor:pointer;">&times;</button>
+                    <input type="number" aria-label="Quantity" min="1" max="999" step="1" value="${item.quantity}" onchange="updateQuantity(this.parentNode.dataset.id, this.value)" style="width:50px; text-align:center;">
+                    <input type="number" aria-label="Unit price" min="0" step="0.01" value="${item.customPrice}" onchange="updatePrice(this.parentNode.dataset.id, this.value)" style="width:70px; text-align:center;">
+                    <button onclick="removeItemFromOrder(this.parentNode.dataset.id)" aria-label="Remove item" style="background:none; border:none; color:var(--bad); cursor:pointer; font-size:1.2rem;">&times;</button>
                 </div>
             </div>`).join('');
     }
@@ -521,12 +541,12 @@ async function renderMyOrders() {
     try {
         const res = await postToGoogleScript('getAgentOrders', {});
         if (!res.success) { list.innerHTML = `<p>${esc(res.message || 'Could not load your orders.')}</p>`; return; }
-        list.innerHTML = res.orders.length ? `<table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${res.orders.map(o => `<tr>
+        list.innerHTML = res.orders.length ? `<div class="table-scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${res.orders.map(o => `<tr>
             <td><strong>${esc(o.invoiceId)}</strong></td><td>${esc(o.date)}</td><td>${esc(o.customerName) || '<em style="color:var(--bad)">No customer</em>'}</td>
             <td class="num">RM ${esc(o.total)}</td><td>${statusBadge(o.status)}</td>
             <td><button class="btn btn-secondary btn-sm" data-id="${esc(o.invoiceId)}" onclick="openOrder(this.dataset.id)"><i class="fa-solid ${o.editable ? 'fa-pen' : 'fa-eye'}"></i> ${o.editable ? 'View / Edit' : 'View'}</button>
                 <button class="btn btn-secondary btn-sm" data-id="${esc(o.invoiceId)}" data-type="invoice" onclick="openDocument(this)" title="Invoice"><i class="fa-solid fa-file-invoice"></i></button>
-                ${/paid|completed/i.test(o.status) || o.paid ? `<button class="btn btn-primary btn-sm" data-id="${esc(o.invoiceId)}" data-type="receipt" onclick="openDocument(this)" title="Receipt"><i class="fa-solid fa-receipt"></i></button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p>No orders assigned to you.</p>';
+                ${/paid|completed/i.test(o.status) || o.paid ? `<button class="btn btn-primary btn-sm" data-id="${esc(o.invoiceId)}" data-type="receipt" onclick="openDocument(this)" title="Receipt"><i class="fa-solid fa-receipt"></i></button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>No orders assigned to you.</p>';
     } catch(e) { if (e.message !== 'SESSION_EXPIRED') list.innerHTML = '<p>Error loading your orders.</p>'; }
 }
 
@@ -537,7 +557,7 @@ async function openOrder(id) {
     document.getElementById('order-modal-title').textContent = 'Order ' + id;
     document.getElementById('order-modal-body').innerHTML = '<p class="loader">Loading order...</p>';
     document.getElementById('order-modal-save').classList.add('hidden');
-    modal.style.display = 'flex';
+    modal.style.display = 'flex'; modal.setAttribute('aria-hidden', 'false'); lastFocus = document.activeElement; document.getElementById('order-modal-close').focus();
     try {
         const res = await postToGoogleScript('getOrderDetail', { invoiceId: id });
         if (!res.success) { document.getElementById('order-modal-body').innerHTML = `<div class="alert alert-bad">${esc(res.message || 'Could not load this order.')}</div>`; return; }
@@ -549,7 +569,8 @@ async function openOrder(id) {
         renderOrderModal();
     } catch(e) { if (e.message !== 'SESSION_EXPIRED') document.getElementById('order-modal-body').innerHTML = '<div class="alert alert-bad">Could not load this order. Please try again.</div>'; }
 }
-function closeOrderModal() { document.getElementById('order-modal').style.display = 'none'; editingOrder = null; }
+let lastFocus = null;
+function closeOrderModal() { const m = document.getElementById('order-modal'); m.style.display = 'none'; m.setAttribute('aria-hidden', 'true'); editingOrder = null; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
 function orderEditTotals() {
     const sub = Math.round(editingOrder.items.reduce((s, i) => s + i.customPrice * i.quantity, 0) * 100) / 100;
     const ship = editingOrder.items.length ? calcShipping(sub) : 0;
@@ -608,7 +629,7 @@ function removeOrderItem(idx) { syncOrderFields(); editingOrder.items.splice(idx
 function addOrderItem() {
     syncOrderFields();
     const id = document.getElementById('order-add-product').value; if (!id) return;
-    if (editingOrder.items.some(i => String(i.id) === String(id))) { alert('That product is already on the order. Change its quantity instead.'); return; }
+    if (editingOrder.items.some(i => String(i.id) === String(id))) { notify('That product is already on the order. Change its quantity instead.'); return; }
     const p = products.find(x => String(x.id) === String(id)); if (!p) return;
     editingOrder.items.push({ id: p.id, name: p.name, quantity: 1, customPrice: money(p.rsp), rsp: money(p.rsp), minPrice: money(p.minPrice) });
     renderOrderModal();
@@ -617,10 +638,10 @@ async function saveOrderChanges() {
     if (!editingOrder || !editingOrder.editable) return;
     syncOrderFields();
     const o = editingOrder;
-    if (!o.customer.name.trim() || !o.customer.phone.trim()) { alert('Customer name and phone are required.'); return; }
-    if (!o.items.length) { alert('An order needs at least one item.'); return; }
+    if (!o.customer.name.trim() || !o.customer.phone.trim()) { notify('Customer name and phone are required.'); return; }
+    if (!o.items.length) { notify('An order needs at least one item.'); return; }
     const low = o.items.find(i => !(i.customPrice > 0) || (i.minPrice > 0 && i.customPrice < i.minPrice));
-    if (low) { alert(`The price for ${low.name} is below the minimum allowed (RM ${money(low.minPrice).toFixed(2)}).`); return; }
+    if (low) { notify(`The price for ${low.name} is below the minimum allowed (RM ${money(low.minPrice).toFixed(2)}).`); return; }
     const btn = document.getElementById('order-modal-save');
     btn.disabled = true; btn.textContent = 'Saving...';
     try {
@@ -628,9 +649,9 @@ async function saveOrderChanges() {
             invoiceId: o.invoiceId, customer: { name: o.customer.name, email: o.customer.email, phone: o.customer.phone, address: o.customer.address },
             items: o.items.map(i => ({ id: i.id, quantity: i.quantity, customPrice: i.customPrice })), remarks: o.remarks
         });
-        if (res.success) { alert(`Order updated.\nTotal: RM ${money(res.totalAmount).toFixed(2)} (shipping RM ${money(res.shippingFee).toFixed(2)})`); closeOrderModal(); renderMyOrders(); }
-        else alert(res.message || 'Could not save the changes.');
-    } catch(e) { if (e.message !== 'SESSION_EXPIRED') alert('Could not save the changes. Please check your connection and try again.'); }
+        if (res.success) { notify(`Order updated.\nTotal: RM ${money(res.totalAmount).toFixed(2)} (shipping RM ${money(res.shippingFee).toFixed(2)})`); closeOrderModal(); renderMyOrders(); }
+        else notify(res.message || 'Could not save the changes.');
+    } catch(e) { if (e.message !== 'SESSION_EXPIRED') notify('Could not save the changes. Please check your connection and try again.'); }
     finally { btn.disabled = false; btn.textContent = 'Save Changes'; }
 }
 function renderMyCommission() {
@@ -642,7 +663,8 @@ function renderMyCommission() {
         list.innerHTML = res.records.length ? `<table><thead><tr><th>Invoice</th><th>Type</th><th>Sales</th><th>Rate</th><th>Earned</th><th>Status</th></tr></thead><tbody>${res.records.map(r => `<tr><td>${esc(r.invoiceId)}</td><td>${r.overrideAmount>0?'Override':'Personal'}</td><td>${money(r.salesAmount).toFixed(2)}</td><td>${esc(r.commissionRate)}%</td><td><strong>${money(r.overrideAmount||r.commissionAmount).toFixed(2)}</strong></td><td>${esc(r.status)}</td></tr>`).join('')}</tbody></table>` : '<p>No commission records found.</p>';
     }).catch(e => { if (e.message !== 'SESSION_EXPIRED') list.innerHTML = '<p>Error loading commission.</p>'; });
 }
-function renderCreateOrder() { 
+function renderCreateOrder() { if (currentOrder.items.length) { renderOrderSummary(); return; } resetCreateOrder(); }
+function resetCreateOrder() {
     currentOrder = { items: [] };
     document.getElementById('customer-dropdown').value = '';
     document.getElementById('new-customer-form').classList.add('hidden');
@@ -660,7 +682,10 @@ function renderCreateOrder() {
 function handleNewCustomerToggle() {
     const form = document.getElementById('new-customer-form');
     form.classList.toggle('hidden');
-    document.getElementById('customer-dropdown').disabled = !form.classList.contains('hidden');
+    const showing = !form.classList.contains('hidden');
+    if (showing) document.getElementById('customer-dropdown').value = '';
+    document.getElementById('customer-dropdown').disabled = showing;
+    document.getElementById('new-customer-btn').textContent = showing ? 'Use existing customer' : 'New Customer';
 }
 function handleCustomerSelection() { if (document.getElementById('customer-dropdown').value) { document.getElementById('new-customer-form').classList.add('hidden'); document.getElementById('customer-dropdown').disabled = false; } }
 function addProductToOrder(id) {
@@ -683,22 +708,22 @@ function calculateTotals() {
 async function submitOrder() {
     const btn = document.getElementById('submit-order-btn');
     if(btn.disabled) return;
-    if(!currentOrder.items.length) { alert("Add at least one product."); return; }
+    if(!currentOrder.items.length) { notify("Add at least one product."); return; }
     const low = currentOrder.items.find(i => !(i.customPrice > 0) || (i.minPrice > 0 && i.customPrice < i.minPrice));
-    if(low) { alert(`The price for ${low.name} is below the minimum allowed (RM ${money(low.minPrice).toFixed(2)}).`); return; }
+    if(low) { notify(`The price for ${low.name} is below the minimum allowed (RM ${money(low.minPrice).toFixed(2)}).`); return; }
 
     let cust;
     const existPac = document.getElementById('customer-dropdown').value;
     if(existPac) cust = { pac: existPac };
     else {
         cust = { name: document.getElementById('new-customer-name').value.trim(), email: document.getElementById('new-customer-email').value.trim(), phone: document.getElementById('new-customer-phone').value.trim(), address: document.getElementById('new-customer-address').value.trim() };
-        if(!cust.name || !cust.phone) { alert("Customer name and phone are required."); return; }
+        if(!cust.name || !cust.phone) { notify("Customer name and phone are required."); return; }
     }
 
     const file = document.getElementById('payment-proof').files[0];
-    if(!file) { alert("Payment proof is required."); return; }
-    if(['image/jpeg','image/png','image/webp','application/pdf'].indexOf(file.type) < 0) { alert("Payment proof must be a JPG, PNG, WEBP or PDF file."); return; }
-    if(file.size > 4 * 1024 * 1024) { alert("Payment proof is too large (max 4 MB)."); return; }
+    if(!file) { notify("Payment proof is required."); return; }
+    if(['image/jpeg','image/png','image/webp','application/pdf'].indexOf(file.type) < 0) { notify("Payment proof must be a JPG, PNG, WEBP or PDF file."); return; }
+    if(file.size > 4 * 1024 * 1024) { notify("Payment proof is too large (max 4 MB)."); return; }
 
     btn.disabled = true;
     const status = document.getElementById('submit-status');
@@ -716,21 +741,21 @@ async function submitOrder() {
         if(res.success) {
             status.textContent = '';
             if (res.invoicePdf && res.invoicePdf.base64) { try { const b = Uint8Array.from(atob(res.invoicePdf.base64), c => c.charCodeAt(0)); const u = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); const l = document.createElement('a'); l.href = u; l.download = res.invoicePdf.filename || 'Invoice.pdf'; document.body.appendChild(l); l.click(); l.remove(); } catch (e) { console.error(e); } }
-            alert(`Success! Invoice ${res.invoiceId}\nTotal: RM ${money(res.totalAmount).toFixed(2)} (shipping RM ${money(res.shippingFee).toFixed(2)})`);
-            renderCreateOrder();
-        } else { status.textContent = ''; alert(res.message || 'Order could not be saved.'); btn.disabled = false; }
-    } catch(e) { status.textContent = ''; if (e.message !== 'SESSION_EXPIRED') alert("Could not submit the order. Please check your connection and try again."); btn.disabled = false; }
+            notify(`Success! Invoice ${res.invoiceId}\nTotal: RM ${money(res.totalAmount).toFixed(2)} (shipping RM ${money(res.shippingFee).toFixed(2)})`);
+            resetCreateOrder();
+        } else { status.textContent = ''; notify(res.message || 'Order could not be saved.'); btn.disabled = false; }
+    } catch(e) { status.textContent = ''; if (e.message !== 'SESSION_EXPIRED') notify("Could not submit the order. Please check your connection and try again."); btn.disabled = false; }
 }
 async function handleChangePassword() {
     const p1 = document.getElementById('new-password-input').value;
     const p2 = document.getElementById('confirm-password-input').value;
-    if (p1.length < 6) { alert("Password must be at least 6 characters."); return; }
-    if (p1 !== p2) { alert("Passwords do not match."); return; }
+    if (p1.length < 6) { notify("Password must be at least 6 characters."); return; }
+    if (p1 !== p2) { notify("Passwords do not match."); return; }
     try {
         const res = await postToGoogleScript('updatePassword', { newPassword: p1 });
-        if (!res.success) { alert(res.message || "Password could not be changed."); return; }
-        alert("Password changed. Please log in again."); location.reload();
-    } catch(e) { if (e.message !== 'SESSION_EXPIRED') alert("Could not change the password. Please try again."); }
+        if (!res.success) { notify(res.message || "Password could not be changed."); return; }
+        try { sessionStorage.setItem('fl-agent-notice', 'Password changed. Please log in again.'); } catch (e) {} location.reload();
+    } catch(e) { if (e.message !== 'SESSION_EXPIRED') notify("Could not change the password. Please try again."); }
 }
 async function handleLogout() {
     try { if (sessionToken) await postToGoogleScript('logout', {}); } catch(e) { /* leaving anyway */ }
@@ -755,11 +780,11 @@ async function fetchPortalData() {
         }
         else { throw new Error(res.message || 'The server returned no data.'); }
         if (res.warnings && res.warnings.length) console.warn('Portal data warnings:', res.warnings);
-    } catch (error) { if (error.message !== 'SESSION_EXPIRED') alert('Could not load portal data.\n\nDetails: ' + (error.message || error)); }
+    } catch (error) { if (error.message !== 'SESSION_EXPIRED') notify('Could not load portal data.\n\nDetails: ' + (error.message || error)); }
 }
 function sessionExpired() {
     sessionToken = null;
-    alert('Your session has expired. Please log in again.');
+    try { sessionStorage.setItem('fl-agent-notice', 'Your session has expired. Please log in again.'); } catch (e) {}
     location.reload();
 }
 
@@ -779,14 +804,15 @@ async function openDocument(btn) {
     const id = btn.dataset.id, type = btn.dataset.type, label = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
     const w = window.open('', '_blank');
-    if (w) w.document.write('<p style="font-family:sans-serif;padding:24px">Preparing ' + type + '...</p>');
+    if (w) w.document.body.textContent = 'Preparing ' + type + '...';
     try {
         const res = await postToGoogleScript('getAgentDocument', { invoiceId: id, type });
-        if (!res.success) { if (w) w.close(); alert(res.message || 'Document not available yet.'); return; }
+        if (!res.success) { if (w) w.close(); notify(res.message || 'Document not available yet.'); return; }
         const bytes = Uint8Array.from(atob(res.base64), c => c.charCodeAt(0));
         const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
         if (w) w.location.href = url; else { const l = document.createElement('a'); l.href = url; l.download = res.filename || (type + '.pdf'); l.click(); }
-    } catch (e) { if (w) w.close(); if (e.message !== 'SESSION_EXPIRED') alert('Could not open the document.'); }
+    } catch (e) { if (w) w.close(); if (e.message !== 'SESSION_EXPIRED') notify('Could not open the document.'); }
     finally { btn.disabled = false; btn.innerHTML = label; }
 }
 
