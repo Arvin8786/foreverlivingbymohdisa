@@ -1343,3 +1343,27 @@ body.shop #main-nav a:focus-visible, .pd-crumbs a:focus-visible, .product:focus-
     #cart-modal .cart-item-image { width: 48px; height: 48px; }
     #cart-modal .cart-item-price { font-size: .9rem; }
 }
+
+/* ---- Professional polish ---- */
+/* Readable, calm error state (was red-on-green) */
+.store-error { text-align: center; padding: 28px 18px; }
+.store-error > i { font-size: 1.6rem; color: var(--gold-300, #e8cf7a); margin-bottom: 12px; display: block; }
+.store-error-title { color: #fff; font-size: 1.1rem; font-weight: 600; letter-spacing: .02em; }
+.store-error-detail { color: rgba(255, 255, 255, .72); font-size: .85rem; max-width: 560px; margin: 10px auto 18px; line-height: 1.5; }
+/* Nav: links and Login button share one centred baseline */
+body.shop nav ul { align-items: center; }
+/* Loading skeleton for the catalog */
+@keyframes fl-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; padding: 20px 0; }
+.skeleton-card { height: 300px; border-radius: 12px; border: 1px solid rgba(212, 175, 55, .2);
+    background: linear-gradient(90deg, #f4f1e8 25%, #fbf9f2 50%, #f4f1e8 75%); background-size: 200% 100%; animation: fl-shimmer 1.6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .skeleton-card { animation: none; } }
+/* ProEase mark stays on one line */
+.proease-mark a { white-space: nowrap; }
+@media (max-width: 720px) {
+    #company-name-header { font-size: clamp(1.35rem, 6.4vw, 1.8rem); text-wrap: balance; }
+    body.shop header { padding: 16px 0; }
+    .header-content { gap: 8px; }
+    .proease-mark { font-size: .66rem; letter-spacing: .05em; }
+    .proease-mark a { padding: 6px 12px; }
+}
