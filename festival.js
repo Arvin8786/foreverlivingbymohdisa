@@ -344,18 +344,33 @@ const FestivalStage = (() => {
         }
     };
 
+    // The logo and shop name must stay readable, so hanging ornaments keep clear of them and use the margins.
+    function brandZone() {
+        try {
+            const els = ['.header-logo', '#company-name-header'].map(q => document.querySelector(q)).filter(Boolean);
+            const rects = els.map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
+            if (!rects.length) return null;
+            return { l: Math.min(...rects.map(r => r.left)) - 26, r: Math.max(...rects.map(r => r.right)) + 26 };
+        } catch (e) { return null; }
+    }
     function makeHangers(kind, opts) {
         const n = Math.max(3, Math.round(W / (mob ? 120 : 200)));
+        const zone = brandZone();
         const out = [];
         for (let i = 0; i < n; i++) {
             const big = i % 2 === 0;
+            const x = (i + 0.5) / n * W + R(-18, 18);
+            if (zone && x > zone.l && x < zone.r) continue;
             out.push({
-                x: (i + 0.5) / n * W + R(-18, 18),
+                x: x,
                 len: (big ? R(60, 96) : R(26, 58)) * (mob ? 0.65 : 1),
                 size: (big ? R(38, 50) : R(28, 38)) * (mob ? 0.75 : 1),
                 ph: R(0, TAU), f: R(0.7, 1.2), amp: R(0.05, 0.1),
                 o: opts && opts.pick ? opts.pick(i) : opts
             });
+        }
+        if (out.length < 2) {   // phones: the brand fills the width, so keep one small ornament in each corner
+            for (const x of [20, W - 20]) out.push({ x: x, len: 30, size: 26, ph: R(0, TAU), f: R(0.7, 1.2), amp: 0.06, o: opts && opts.pick ? opts.pick(out.length) : opts });
         }
         return { draw(ctx, t) {
             for (const it of out) {
@@ -1393,7 +1408,11 @@ const FestivalStage = (() => {
 
     return {
         init(k, w, h, dpr) {
-            W = w; H = h; DPR = dpr; mob = w < 700; spriteCache.clear();
+            W = w; H = h; DPR = dpr; spriteCache.clear();
+            // Lighter scenery on phones, data-saver mode and low-memory / low-core devices so the shop stays smooth.
+            const nav = typeof navigator !== 'undefined' ? navigator : {};
+            const weak = !!((nav.connection && nav.connection.saveData) || (nav.deviceMemory && nav.deviceMemory <= 2) || (nav.hardwareConcurrency && nav.hardwareConcurrency <= 2));
+            mob = w < 700 || weak;
             try { cur = (SCENES[k] || SCENES.Default)(); } catch (e) { console.error('[FestivalStage]', e); cur = null; }
         },
         back(ctx, t, dt) { if (cur && cur.back) cur.back(ctx, t, dt); },
@@ -1525,12 +1544,13 @@ body.fl-on .job-card { background: rgba(255,255,255,.80) !important; backdrop-fi
 #fl-fx-toggle.off { opacity: .6; filter: grayscale(1); }
 
 .fl-greeting { margin: 22px auto 0; max-width: 760px; padding: 16px 22px; border-radius: 16px; text-align: center;
-    background: rgba(255,255,255,.92); color: #1f2937; border: 2px solid var(--secondary-color, #FFD700);
-    box-shadow: 0 10px 30px rgba(0,0,0,.15); animation: flGreetIn .9s cubic-bezier(.2,.8,.2,1) both; }
+    background: rgba(6,24,18,.62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #f6f1e0;
+    border: 1px solid var(--secondary-color, #FFD700);
+    box-shadow: 0 10px 30px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.06); animation: flGreetIn .9s cubic-bezier(.2,.8,.2,1) both; }
 .fl-greeting .fl-pill { display: inline-block; padding: 5px 16px; border-radius: 999px; font-weight: 700; letter-spacing: .4px;
-    background: var(--primary-color, #113626); color: #fff; font-size: .95rem; }
-.fl-greeting p { margin: 12px 0 6px; line-height: 1.55; font-size: 1rem; }
-.fl-greeting small { display: block; color: #64748b; font-size: .8rem; }
+    background: var(--primary-color, #113626); color: #fff; font-size: .95rem; box-shadow: 0 0 0 2px rgba(255,255,255,.18); }
+.fl-greeting p { margin: 12px 0 6px; line-height: 1.55; font-size: 1rem; color: #f6f1e0; }
+.fl-greeting small { display: block; color: rgba(246,241,224,.75); font-size: .8rem; }
 @keyframes flGreetIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
 
 /* product-card decorations (only visible while effects are on) */
