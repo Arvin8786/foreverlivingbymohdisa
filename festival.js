@@ -344,18 +344,33 @@ const FestivalStage = (() => {
         }
     };
 
+    // The logo and shop name must stay readable, so hanging ornaments keep clear of them and use the margins.
+    function brandZone() {
+        try {
+            const els = ['.header-logo', '#company-name-header'].map(q => document.querySelector(q)).filter(Boolean);
+            const rects = els.map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
+            if (!rects.length) return null;
+            return { l: Math.min(...rects.map(r => r.left)) - 26, r: Math.max(...rects.map(r => r.right)) + 26 };
+        } catch (e) { return null; }
+    }
     function makeHangers(kind, opts) {
         const n = Math.max(3, Math.round(W / (mob ? 120 : 200)));
+        const zone = brandZone();
         const out = [];
         for (let i = 0; i < n; i++) {
             const big = i % 2 === 0;
+            const x = (i + 0.5) / n * W + R(-18, 18);
+            if (zone && x > zone.l && x < zone.r) continue;
             out.push({
-                x: (i + 0.5) / n * W + R(-18, 18),
+                x: x,
                 len: (big ? R(60, 96) : R(26, 58)) * (mob ? 0.65 : 1),
                 size: (big ? R(38, 50) : R(28, 38)) * (mob ? 0.75 : 1),
                 ph: R(0, TAU), f: R(0.7, 1.2), amp: R(0.05, 0.1),
                 o: opts && opts.pick ? opts.pick(i) : opts
             });
+        }
+        if (out.length < 2) {   // phones: the brand fills the width, so keep one small ornament in each corner
+            for (const x of [20, W - 20]) out.push({ x: x, len: 30, size: 26, ph: R(0, TAU), f: R(0.7, 1.2), amp: 0.06, o: opts && opts.pick ? opts.pick(out.length) : opts });
         }
         return { draw(ctx, t) {
             for (const it of out) {
@@ -1393,7 +1408,11 @@ const FestivalStage = (() => {
 
     return {
         init(k, w, h, dpr) {
-            W = w; H = h; DPR = dpr; mob = w < 700; spriteCache.clear();
+            W = w; H = h; DPR = dpr; spriteCache.clear();
+            // Lighter scenery on phones, data-saver mode and low-memory / low-core devices so the shop stays smooth.
+            const nav = typeof navigator !== 'undefined' ? navigator : {};
+            const weak = !!((nav.connection && nav.connection.saveData) || (nav.deviceMemory && nav.deviceMemory <= 2) || (nav.hardwareConcurrency && nav.hardwareConcurrency <= 2));
+            mob = w < 700 || weak;
             try { cur = (SCENES[k] || SCENES.Default)(); } catch (e) { console.error('[FestivalStage]', e); cur = null; }
         },
         back(ctx, t, dt) { if (cur && cur.back) cur.back(ctx, t, dt); },
@@ -1525,12 +1544,13 @@ body.fl-on .job-card { background: rgba(255,255,255,.80) !important; backdrop-fi
 #fl-fx-toggle.off { opacity: .6; filter: grayscale(1); }
 
 .fl-greeting { margin: 22px auto 0; max-width: 760px; padding: 16px 22px; border-radius: 16px; text-align: center;
-    background: rgba(255,255,255,.92); color: #1f2937; border: 2px solid var(--secondary-color, #FFD700);
-    box-shadow: 0 10px 30px rgba(0,0,0,.15); animation: flGreetIn .9s cubic-bezier(.2,.8,.2,1) both; }
+    background: rgba(6,24,18,.62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #f6f1e0;
+    border: 1px solid var(--secondary-color, #FFD700);
+    box-shadow: 0 10px 30px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.06); animation: flGreetIn .9s cubic-bezier(.2,.8,.2,1) both; }
 .fl-greeting .fl-pill { display: inline-block; padding: 5px 16px; border-radius: 999px; font-weight: 700; letter-spacing: .4px;
-    background: var(--primary-color, #113626); color: #fff; font-size: .95rem; }
-.fl-greeting p { margin: 12px 0 6px; line-height: 1.55; font-size: 1rem; }
-.fl-greeting small { display: block; color: #64748b; font-size: .8rem; }
+    background: var(--primary-color, #113626); color: #fff; font-size: .95rem; box-shadow: 0 0 0 2px rgba(255,255,255,.18); }
+.fl-greeting p { margin: 12px 0 6px; line-height: 1.55; font-size: 1rem; color: #f6f1e0; }
+.fl-greeting small { display: block; color: rgba(246,241,224,.75); font-size: .8rem; }
 @keyframes flGreetIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
 
 /* product-card decorations (only visible while effects are on) */
@@ -1538,7 +1558,11 @@ body.fl-on .job-card { background: rgba(255,255,255,.80) !important; backdrop-fi
 body.fl-on .fl-orn { display: block; position: absolute; top: 0; right: 12px; z-index: 4; transform-origin: 50% 0;
     animation: flSwing 3.4s ease-in-out infinite alternate; pointer-events: none; }
 .fl-orn i { display: block; width: 2px; height: 16px; background: rgba(0,0,0,.35); margin: 0 auto; }
-.fl-orn b { display: block; font-size: 24px; line-height: 1; margin-top: -2px; font-weight: 400; filter: drop-shadow(0 3px 3px rgba(0,0,0,.25)); }
+.fl-orn b { display: block; line-height: 0; margin-top: -2px; font-weight: 400; filter: drop-shadow(0 3px 3px rgba(0,0,0,.25)); }
+.fl-icon { display: inline-block; vertical-align: middle; overflow: visible; }
+.fl-pill .fl-icon, .fl-pill-sm .fl-icon { margin: -2px 4px 0 0; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+#fl-fx-toggle .fl-icon { display: block; margin: auto; }
+.fl-prop .fl-icon { display: block; }
 @keyframes flSwing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 body.fl-on .fl-pill-sm { display: inline-block; align-self: flex-start; margin: 0; padding: 2px 9px; border-radius: 999px; font-size: .68rem; font-weight: 700;
     letter-spacing: .3px; color: #fff; background: linear-gradient(90deg, var(--primary-color, #113626), var(--accent-color, #27ae60));
@@ -1583,7 +1607,7 @@ body.fl-on .pd-card { box-shadow: 0 0 0 2px var(--secondary-color, #ffd700), 0 1
             S.toggleEl = document.createElement('button');
             S.toggleEl.id = 'fl-fx-toggle';
             S.toggleEl.type = 'button';
-            S.toggleEl.textContent = '🎊';
+            S.toggleEl.innerHTML = FestivalIcons.html('burst', 26); S.toggleEl.setAttribute('aria-label', 'Turn festive effects on or off'); S.toggleEl.title = 'Festive effects';
             S.toggleEl.addEventListener('click', () => {
                 S.enabled = !S.enabled;
                 storeSet(S.enabled ? '1' : '0');
@@ -1847,22 +1871,16 @@ body.fl-on .pd-card { box-shadow: 0 0 0 2px var(--secondary-color, #ffd700), 0 1
     function buildParade() {
         if (!S.scene || !S.paradeEl) return;
         const sc = S.scene;
-        if (!sc.walkers.length && !sc.props.length) { S.paradeEl.innerHTML = ''; S.paradeEl.style.display = 'none'; return; }
+        if (!sc.props.length) { S.paradeEl.innerHTML = ''; S.paradeEl.style.display = 'none'; return; }
+        // A calm row of polished festival pieces along the bottom edge (no cartoon characters).
         const mobile = window.innerWidth < 700;
-        const nProps = mobile ? 3 : 5;
-        const nWalk = mobile ? 3 : 5;
+        const n = mobile ? 4 : 8;
         let html = '';
-        for (let i = 0; i < nProps; i++) {
-            const left = ((i + 0.5) / nProps * 100 + rand(-3, 3)).toFixed(1);
-            html += '<span class="fl-prop" style="left:' + left + '%;--s:' + rand(28, 38).toFixed(0) + 'px;animation-delay:-' + rand(0, 4).toFixed(2) + 's">' +
-                sc.props[i % sc.props.length] + '</span>';
-        }
-        for (let i = 0; i < nWalk; i++) {
-            const dur = rand(48, 95);
-            const rev = Math.random() < 0.4;
-            html += '<span class="fl-walker' + (rev ? ' rev' : '') + '" style="--d:' + dur.toFixed(0) + 's;--dl:-' + rand(0, dur).toFixed(1) +
-                's;--s:' + rand(24, 32).toFixed(0) + 'px;--y:' + rand(0, 16).toFixed(0) + 'px"><span class="fl-flip"><span class="fl-hop" style="animation-delay:-' +
-                rand(0, 0.7).toFixed(2) + 's;animation-duration:' + rand(0.5, 0.85).toFixed(2) + 's">' + pick(sc.walkers) + '</span></span></span>';
+        for (let i = 0; i < n; i++) {
+            const left = ((i + 0.5) / n * 100 + rand(-2.5, 2.5)).toFixed(1);
+            const size = (i % 2 ? rand(30, 38) : rand(40, 50)) * (mobile ? 0.85 : 1);
+            html += '<span class="fl-prop" style="left:' + left + '%;--s:' + size.toFixed(0) + 'px;animation-delay:-' + rand(0, 4).toFixed(2) + 's">' +
+                FestivalIcons.html(sc.props[i % sc.props.length], size, S.key) + '</span>';
         }
         S.paradeEl.innerHTML = html;
         S.paradeEl.style.setProperty('--fl-ground', sc.ground);
@@ -1968,7 +1986,7 @@ body.fl-on .pd-card { box-shadow: 0 0 0 2px var(--secondary-color, #ffd700), 0 1
         }
         const card = document.createElement('div');
         card.className = 'fl-greeting';
-        card.innerHTML = '<span class="fl-pill">' + S.cfg.icon + ' ' + esc(cleanTitle(info) || 'Celebration') + '</span>' +
+        card.innerHTML = '<span class="fl-pill">' + FestivalIcons.html(S.cfg.icon, 18, S.key) + ' ' + esc(cleanTitle(info) || 'Celebration') + '</span>' +
             (info.WelcomeMessage ? '<p>' + esc(info.WelcomeMessage) + '</p>' : '') +
             (when ? '<small>' + esc(when) + '</small>' : '');
         hero.appendChild(card);
@@ -1977,11 +1995,11 @@ body.fl-on .pd-card { box-shadow: 0 0 0 2px var(--secondary-color, #ffd700), 0 1
     // Decorations for product cards. They are only displayed while effects are on (CSS hides them otherwise).
     function cardOrnament(i) {
         if (!S.scene) return '';
-        return '<span class="fl-orn" aria-hidden="true"><i></i><b>' + S.scene.orn[i % S.scene.orn.length] + '</b></span>';
+        return '<span class="fl-orn" aria-hidden="true"><i></i><b>' + FestivalIcons.html(S.scene.orn[i % S.scene.orn.length], 26, S.key) + '</b></span>';
     }
     function cardRibbon() {
         if (!S.scene || !S.cfg) return '';
-        return '<span class="fl-pill-sm">' + S.cfg.icon + ' ' + esc(S.scene.ribbon) + '</span>';
+        return '<span class="fl-pill-sm">' + FestivalIcons.html(S.cfg.icon, 14, S.key) + ' ' + esc(S.scene.ribbon) + '</span>';
     }
 
     return { init: init, destroy: destroy, mountHero: mountHero, resolveKey: resolveKey, cardOrnament: cardOrnament, cardRibbon: cardRibbon };
