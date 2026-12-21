@@ -63,7 +63,7 @@ async function setup(page) {
 async function primaryLogin(page, email = 'test@example.com') {
     await page.locator('#customer-email-input').fill(email); await page.locator('#customer-password-input').fill('test-password');
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
-    await expect(page).toHaveURL(/index.html$/);
+    await expect(page).toHaveURL(/(\/|index\.html)$/);
     await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
 }
 async function openAccountOrders(page) {
@@ -533,7 +533,7 @@ test('a temporary session-check outage preserves the token but blocks silent gue
     await page.getByRole('link', { name: 'Login', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Retry existing sign-in', exact: true })).toBeVisible();
     state.sessionFailure = false; await page.getByRole('button', { name: 'Retry existing sign-in', exact: true }).click();
-    await expect(page).toHaveURL(/index.html$/); await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/(\/|index\.html)$/); await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
     expect(state.loginCount).toBe(1);
 });
 
@@ -563,6 +563,7 @@ test('logging out during historical product-name lookup prevents late private or
     await loaded(page); await page.getByRole('link', { name: 'Login', exact: true }).click(); await primaryLogin(page);
     await page.getByRole('link', { name: 'My profile', exact: true }).click();
     await expect(page.locator('#my-profile-view')).toBeVisible();
+    await page.waitForLoadState('networkidle');   // the saved session is still being re-checked in the background; wait for it so its late result cannot clear the list mid-test
     let release; state.catalogHold = new Promise(resolve => { release = resolve; });
     await page.evaluate(() => { window.pendingPortalOrder = renderMyOrders(); });
     await expect.poll(() => state.catalogPending).toBe(true);
@@ -701,4 +702,25 @@ test('admin can assign an open order directly to an agent; agent totals and comm
     await expect(page.locator('#admin-agents-on-target')).toHaveText('1 / 1');
     await expect(page.locator('#admin-data-table')).toContainText('n/a');
     await expect(page.locator('#admin-data-table')).not.toContainText('NaN');
+});
+
+test('sign-in page has a Back to shop link and a successful login returns to the page the customer came from', async ({ page }) => {
+    await setup(page); await page.goto('/index.html'); 
+    await page.getByRole('link', { name: 'Login', exact: true }).click();
+    await expect(page.locator('#login-view')).toBeVisible();
+    const back = page.getByRole('link', { name: 'Back to shop' });
+    await expect(back).toBeVisible();
+    await expect(back).toHaveAttribute('href', /index\.html$/);
+    await page.locator('#customer-email-input').fill('x@example.com'); await page.locator('#customer-password-input').fill('test-password');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL(/index\.html$/);
+    await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
+    await page.goto('/customer.html');   // opened directly: no same-site page to return to
+    await page.evaluate(() => sessionStorage.clear());
+});
+test('Back to shop on the sign-in page leaves without signing in', async ({ page }) => {
+    await setup(page); await page.goto('/customer.html?login=1');
+    await page.getByRole('link', { name: 'Back to shop' }).click();
+    await expect(page).toHaveURL(/index\.html$/);
+    await expect(page.getByRole('link', { name: 'Login', exact: true })).toBeVisible();
 });

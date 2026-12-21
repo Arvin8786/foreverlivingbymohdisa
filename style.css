@@ -1386,3 +1386,9 @@ body.shop nav ul { align-items: center; }
 .admin-assign-box .btn:disabled { opacity: .5; cursor: not-allowed; }
 .admin-stats-grid > div strong { display: block; font-size: 1.3rem; color: var(--brand-800, #113626); }
 @media (max-width: 720px) { .open-order-actions { align-items: stretch; text-align: left; } .admin-assign-box { justify-content: flex-start; } }
+
+/* Sign-in page: visible way back to the shop */
+body.portal #login-box { position: relative; }
+body.portal #login-box a.back-link { display: inline-flex; align-items: center; gap: 8px; position: absolute; top: 16px; left: 18px; padding: 8px 14px; border: 1px solid rgba(184, 147, 42, .45); border-radius: 999px; font-size: .8rem; font-weight: 600; color: var(--brand-800, #113626); text-decoration: none; background: rgba(255, 255, 255, .7); transition: all .2s ease; }
+body.portal #login-box a.back-link:hover, body.portal #login-box a.back-link:focus-visible { background: var(--gold-100, #f6ecc8); border-color: var(--gold-500, #d4af37); }
+body.portal #login-box:has(> .back-link) { padding-top: 64px; }
