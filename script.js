@@ -210,6 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('job-application-form')?.addEventListener('submit', handleJobApplicationSubmit);
     activateTab('homepage');
     document.getElementById('homepage-hero').innerHTML = '<h2>Welcome to our shop</h2><p role="status">Loading the latest collection…</p>';
+    { const pl = document.getElementById('product-list-container'); if (pl && !pl.children.length) pl.innerHTML = '<div class="skeleton-grid" aria-hidden="true">' + '<div class="skeleton-card"></div>'.repeat(6) + '</div>'; }
     window.addEventListener('storage', event => {
         if (event.key === CART_STORAGE_KEY && catalogLoaded) { cart = StoreCore.restoreCart(event.newValue, products); updateCartDisplay(false); }
     });
@@ -294,7 +295,7 @@ async function fetchData() {
         if (!googleScriptURL) why = 'config.js was not found. Upload config.js next to index.html.';
         else if (/Failed to fetch|NetworkError|Load failed/i.test(why)) why = 'The store server could not be reached. In Apps Script, deploy as Web app with access set to "Anyone", then check the address in config.js.';
         else if (/JSON|Unexpected token/i.test(why)) why = 'The store server did not return store data. Check that config.js has the latest Web app address and that access is set to "Anyone".';
-        if (main) { const errorHtml = `<p style="text-align: center; color: red;">Error loading store. Please try again later.</p><p style="text-align:center;color:#888;font-size:.85rem;max-width:560px;margin:10px auto;">${esc(why)}</p><button type="button" class="btn btn-secondary retry-catalog">Try loading again</button>`;
+        if (main) { const errorHtml = `<div class="store-error" role="alert"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><p class="store-error-title">Error loading store. Please try again later.</p><p class="store-error-detail">${esc(why)}</p><button type="button" class="btn btn-secondary retry-catalog">Try loading again</button></div>`;
             document.getElementById('homepage-hero').innerHTML = errorHtml;
             document.getElementById('product-list-container').innerHTML = errorHtml;
             main.querySelectorAll('.retry-catalog').forEach(button => button.addEventListener('click', () => { button.disabled = true; fetchData().finally(() => { button.disabled = false; }); }));

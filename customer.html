@@ -11,17 +11,18 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/webp" href="assets/logo.webp">
-    <link rel="stylesheet" href="style.css?v=10">
+    <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body class="portal">
 
 <div id="login-view">
     <div class="card" id="login-box">
+        <a href="index.html" id="back-to-shop" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to shop</a>
         <img src="assets/logo.webp" alt="Logo">
         <h1>My Account</h1>
         <p>Sign in once to shop, use your assistant, and manage your account.</p>
         <p class="field-hint">Your sign-in is remembered on this browser while the session remains valid (up to six hours). Your password is never saved.</p>
-        <p><a href="index.html">Continue browsing as a guest</a></p>
+        <p><a href="index.html" class="guest-link">Continue browsing as a guest</a></p>
 
         <form id="login-form">
             <input type="email" id="customer-email-input" aria-label="Email" placeholder="Your email" autocomplete="username" required>
@@ -154,6 +155,21 @@ function esc(v) {
 }
 const num = v => { const n = parseFloat(String(v === undefined || v === null ? '' : v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; };
 const $ = id => document.getElementById(id);
+// Where to send the customer after signing in (or when they press Back to shop): the page they came from,
+// if it is on this site and is not this sign-in page; otherwise the storefront home. Remembered for the visit
+// so a failed attempt or the forgot-password steps do not lose it.
+const RETURN_KEY = 'fl-login-return-v1';
+function returnTarget() {
+    try {
+        const saved = sessionStorage.getItem(RETURN_KEY); if (saved) return saved;
+        const ref = document.referrer ? new URL(document.referrer) : null;
+        const here = new URL('.', location.href);
+        let target = 'index.html';
+        if (ref && ref.origin === location.origin && ref.pathname.startsWith(here.pathname) && !/customer\.html$/.test(ref.pathname)) target = ref.pathname + ref.search + ref.hash;
+        sessionStorage.setItem(RETURN_KEY, target); return target;
+    } catch { return 'index.html'; }
+}
+function goBackToShop() { let t = returnTarget(); try { sessionStorage.removeItem(RETURN_KEY); } catch {} location.replace(t); }
 
 function setStatus(el, text, ok) { el.textContent = text || ''; el.style.color = ok ? 'var(--ok)' : 'var(--bad)'; }
 
@@ -171,6 +187,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('nav-my-profile-btn').addEventListener('click', () => showView('my-profile-view'));
     $('save-profile-btn').addEventListener('click', saveProfile);
     $('change-pw-btn').addEventListener('click', changePassword);
+    returnTarget();
+    const backLink = $('back-to-shop'); backLink.href = returnTarget();
     loadContactHelp();
     if (location.hash === '#reset') showLoginPanel('reset');
     if (location.hash === '#register') showLoginPanel('register');
@@ -179,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
     CustomerAuth.subscribe((state, reason) => {
         if (state.authenticated) {
             if (reason === 'login') return; // handleLogin redirects to the storefront.
-            if (new URLSearchParams(location.search).has('login')) { location.replace('index.html'); return; }
+            if (new URLSearchParams(location.search).has('login')) { goBackToShop(); return; }
             currentCustomer = state.customer;
             $('login-view').classList.add('hidden'); $('portal-view').classList.remove('hidden');
             $('customer-welcome-header').textContent = 'Welcome, ' + currentCustomer.customerName;
@@ -221,7 +239,7 @@ async function handleLogin() {
     try {
         await CustomerAuth.login(email, password);
         $('customer-password-input').value = '';
-        location.replace('index.html');
+        goBackToShop();
     } catch (failure) { setStatus(st, failure.message || 'Connection failed. Please try again.'); }
     finally { $('customer-password-input').value = ''; btn.disabled = false; }
 }

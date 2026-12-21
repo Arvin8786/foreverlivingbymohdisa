@@ -63,7 +63,7 @@ async function setup(page) {
 async function primaryLogin(page, email = 'test@example.com') {
     await page.locator('#customer-email-input').fill(email); await page.locator('#customer-password-input').fill('test-password');
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
-    await expect(page).toHaveURL(/index.html$/);
+    await expect(page).toHaveURL(/(\/|index\.html)$/);
     await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
 }
 async function openAccountOrders(page) {
@@ -533,7 +533,7 @@ test('a temporary session-check outage preserves the token but blocks silent gue
     await page.getByRole('link', { name: 'Login', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Retry existing sign-in', exact: true })).toBeVisible();
     state.sessionFailure = false; await page.getByRole('button', { name: 'Retry existing sign-in', exact: true }).click();
-    await expect(page).toHaveURL(/index.html$/); await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/(\/|index\.html)$/); await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
     expect(state.loginCount).toBe(1);
 });
 
@@ -563,6 +563,7 @@ test('logging out during historical product-name lookup prevents late private or
     await loaded(page); await page.getByRole('link', { name: 'Login', exact: true }).click(); await primaryLogin(page);
     await page.getByRole('link', { name: 'My profile', exact: true }).click();
     await expect(page.locator('#my-profile-view')).toBeVisible();
+    await page.waitForLoadState('networkidle');   // the saved session is still being re-checked in the background; wait for it so its late result cannot clear the list mid-test
     let release; state.catalogHold = new Promise(resolve => { release = resolve; });
     await page.evaluate(() => { window.pendingPortalOrder = renderMyOrders(); });
     await expect.poll(() => state.catalogPending).toBe(true);
@@ -635,4 +636,91 @@ test('customer and partner sign-in pages carry the ProEase Labs mark and labelle
     await page.goto('/agent.html');
     await expect(page.getByRole('textbox', { name: 'Agent ID', exact: true })).toBeVisible();
     await expect(page.locator('#login-box .proease-mark')).toBeVisible();
+});
+
+test('agent portal keeps the basket between tabs, clears the old customer for a new one, and uses toasts instead of alert boxes', async ({ page }) => {
+    await setup(page);
+    const problems = []; page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); }); page.on('dialog', d => { problems.push('dialog:' + d.message()); d.dismiss(); });
+    await page.route(/script\.google\.com/, async route => {
+        const body = JSON.parse(route.request().postData() || '{}');
+        if (body.action !== 'getPortalData') return route.fallback();
+        return route.fulfill({ json: { success: true, products: [{ id: 'P1', name: 'Aloe Gel', rsp: 50, cc: 0.1, minPrice: 40 }], customers: [{ pac: 'C1', name: 'Old Customer', phone: '012' }], shippingRules: [] } });
+    });
+    await page.goto('/agent.html');
+    await page.locator('#agent-id-input').fill('AG1'); await page.locator('#agent-password-input').fill('test-password');
+    await page.locator('#login-btn').click();
+    await expect(page.locator('#portal-view')).toBeVisible();
+    await page.locator('#nav-create-order-btn').click();
+    await page.locator('.product-item-selectable').first().click();
+    await expect(page.locator('#summary-items-list')).toContainText('Aloe Gel');
+    await page.locator('#nav-products-btn').click();
+    await page.locator('#nav-create-order-btn').click();
+    await expect(page.locator('#summary-items-list')).toContainText('Aloe Gel');
+    await page.locator('#customer-dropdown').selectOption('C1');
+    await page.locator('#new-customer-btn').click();
+    await expect(page.locator('#customer-dropdown')).toHaveValue('');
+    await page.locator('#submit-order-btn').click();
+    await expect(page.locator('.toast').first()).toContainText('Customer name and phone are required');
+    expect(problems.filter(p => !/Failed to load resource|ERR_/.test(p))).toEqual([]);
+});
+
+test('admin can assign an open order directly to an agent; agent totals and commission figures are computed safely', async ({ page }) => {
+    await setup(page);
+    const calls = []; page.on('dialog', d => d.accept());
+    await page.route(/script\.google\.com/, async route => {
+        const body = JSON.parse(route.request().postData() || '{}'); calls.push(body);
+        const r = {
+            verifyAgent: { success: true, token: 'admin-session', agent: { name: 'Boss', id: 'AD1' }, target: 100, currentSales: 120, profile: { commissionRate: 0.1, target: 100 }, isAdmin: true, isManager: false },
+            getAdminData: { success: true, flatList: [{ id: 'AG7', name: 'Sam' }], data: [{ name: 'Zero', target: 0, totalSales: 50, targetAchieved: 0 }, { name: 'Sam', target: 100, totalSales: 120.1, managerId: '' }], grandTotalSales: 170.1, grandTotalCC: 1 },
+            getOpenOrders: { success: true, orders: [{ invoiceId: 'INV1', customerName: 'Ann', total: '19.999', date: 'today', items: 'Gel' }, { invoiceId: 'INV2', customerName: 'Bob', total: 5 }] },
+            adminAssignOrder: { success: true, message: 'Assigned.' },
+            getAgentCommission: { success: true, records: [{ invoiceId: 'A', commissionAmount: 1.005, overrideAmount: 2, commissionRate: 10, salesAmount: 10, status: 'Paid' }, { invoiceId: 'B', commissionAmount: 3, overrideAmount: 0, commissionRate: 0.1, salesAmount: 30, status: 'Pending' }] }
+        }[body.action];
+        return r ? route.fulfill({ json: r }) : route.fallback();
+    });
+    await page.goto('/agent.html');
+    await page.locator('#agent-id-input').fill('AD1'); await page.locator('#agent-password-input').fill('pw');
+    await page.locator('#login-btn').click();
+    await expect(page.locator('#target-bar-display')).toContainText('120.0%');
+    await expect(page.locator('#prof-commissionRate')).toHaveValue('10%');
+    await expect(page.locator('.open-order-card')).toHaveCount(2);
+    await expect(page.locator('.open-order-card').first()).toContainText('RM 20.00');
+    await page.locator('#open-orders-search').fill('bob');
+    await expect(page.locator('.open-order-card')).toHaveCount(1);
+    await page.locator('#open-orders-search').fill('');
+    const card = page.locator('.open-order-card').first();
+    await expect(card.getByRole('button', { name: 'Assign' })).toBeDisabled();
+    await card.locator('select').selectOption('AG7');
+    await card.getByRole('button', { name: 'Assign' }).click();
+    await expect(page.locator('.toast').first()).toContainText('Assigned.');
+    expect(calls.find(c => c.action === 'adminAssignOrder').data).toMatchObject({ invoiceId: 'INV1', targetAgentId: 'AG7', targetAgentName: 'Sam' });
+    await page.locator('#nav-my-commission-btn').click();
+    await expect(page.locator('#my-commission-list')).toContainText('Total earned');
+    await expect(page.locator('#my-commission-list')).toContainText('RM 6.01');
+    await expect(page.locator('#my-commission-list')).toContainText('Personal + Override');
+    await page.locator('#nav-admin-dashboard-btn').click();
+    await expect(page.locator('#admin-agents-on-target')).toHaveText('1 / 1');
+    await expect(page.locator('#admin-data-table')).toContainText('n/a');
+    await expect(page.locator('#admin-data-table')).not.toContainText('NaN');
+});
+
+test('sign-in page has a Back to shop link and a successful login returns to the page the customer came from', async ({ page }) => {
+    await setup(page); await page.goto('/index.html'); 
+    await page.getByRole('link', { name: 'Login', exact: true }).click();
+    await expect(page.locator('#login-view')).toBeVisible();
+    const back = page.getByRole('link', { name: 'Back to shop' });
+    await expect(back).toBeVisible();
+    await expect(back).toHaveAttribute('href', /index\.html$/);
+    await page.locator('#customer-email-input').fill('x@example.com'); await page.locator('#customer-password-input').fill('test-password');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL(/index\.html$/);
+    await expect(page.getByRole('link', { name: 'My profile', exact: true })).toBeVisible();
+    await page.goto('/customer.html');   // opened directly: no same-site page to return to
+    await page.evaluate(() => sessionStorage.clear());
+});
+test('Back to shop on the sign-in page leaves without signing in', async ({ page }) => {
+    await setup(page); await page.goto('/customer.html?login=1');
+    await page.getByRole('link', { name: 'Back to shop' }).click();
+    await expect(page).toHaveURL(/index\.html$/);
+    await expect(page.getByRole('link', { name: 'Login', exact: true })).toBeVisible();
 });
