@@ -1244,7 +1244,7 @@ body.shop nav .nav-account-action:hover { background: #ffffff12; }
 /* ---- "Proud product of ProEase Labs" mark ---- */
 .proease-mark { margin: 18px 0 0; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
 .proease-mark a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; text-decoration: none; color: var(--ink-500, #5b6b63); border: 1px solid var(--line, #e3e8e5) !important; transition: var(--t, all .2s ease); }
-.proease-mark a::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gold-500, #d4af37); }
+.proease-mark a::before { content: ''; width: 18px; height: 18px; flex: none; border-radius: 50%; background: url('assets/proease-labs-mark.png') center / cover; }
 .proease-mark a strong { font-weight: 700; color: var(--brand-800, #113626); letter-spacing: .1em; }
 .proease-mark a:hover, .proease-mark a:focus-visible { color: var(--brand-800, #113626); border-color: var(--gold-500, #d4af37) !important; }
 body.shop footer .proease-mark a { color: rgba(255, 255, 255, .62); border-color: rgba(212, 175, 55, .35) !important; }
