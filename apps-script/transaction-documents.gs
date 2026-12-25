@@ -5,7 +5,7 @@
 // The logo is FL.jpg in your GitHub repository (the same file the website uses).
 // FL.jpg is a PNG despite its filename; use the actual bytes to identify its type.
 const LOGO_REPO = { owner: 'Arvin8786', repo: 'foreverlivingbymohdisa', branch: 'main', file: 'FL.jpg' };
-const COMPANY_LOGO_URL = '';          // optional: use a full address instead of the repository above
+const COMPANY_LOGO_URL = 'https://fl-by-muhd-isa.onrender.com/FL.jpg';// optional: use a full address instead of the repository above
 const COMPANY_LOGO_DRIVE_ID = '';     // optional: or a Google Drive file ID
 
 function logoUrl_() {

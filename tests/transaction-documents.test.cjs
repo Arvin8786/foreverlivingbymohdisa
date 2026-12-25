@@ -34,7 +34,7 @@ test('invoice and receipt embed the actual repository PNG and a named clickable 
         assert.ok(html.indexOf('alt="Forever Living by Muhd Isa logo"') < html.indexOf('>Forever Living by Muhd Isa</div>'));
         assert.match(html, type === 'receipt' ? /TOTAL PAID/ : /TOTAL DUE/);
     }
-    assert.ok(fetched.every(url => url === 'https://raw.githubusercontent.com/Arvin8786/foreverlivingbymohdisa/main/FL.jpg'));
+    assert.ok(fetched.every(url => url === 'https://fl-by-muhd-isa.onrender.com/FL.jpg'));
 });
 test('unavailable or invalid logo never silently produces an unbranded financial PDF', () => {
     const ctx = context({ console: { error: () => {} }, UrlFetchApp: { fetch: () => ({ getResponseCode: () => 404 }) } });
