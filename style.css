@@ -1392,3 +1392,8 @@ body.portal #login-box { position: relative; }
 body.portal #login-box a.back-link { display: inline-flex; align-items: center; gap: 8px; position: absolute; top: 16px; left: 18px; padding: 8px 14px; border: 1px solid rgba(184, 147, 42, .45); border-radius: 999px; font-size: .8rem; font-weight: 600; color: var(--brand-800, #113626); text-decoration: none; background: rgba(255, 255, 255, .7); transition: all .2s ease; }
 body.portal #login-box a.back-link:hover, body.portal #login-box a.back-link:focus-visible { background: var(--gold-100, #f6ecc8); border-color: var(--gold-500, #d4af37); }
 body.portal #login-box:has(> .back-link) { padding-top: 64px; }
+
+.proease-visit { margin: 6px 0 0; font-size: .78rem; text-align: center; }
+.proease-visit a { display: inline-block; padding: 4px 8px; color: var(--ink-500, #5b6b63); text-decoration: underline; text-underline-offset: 3px; }
+body.shop footer .proease-visit a { color: rgba(255, 255, 255, .72); }
+body.portal #portal-view > .proease-visit { margin: -16px 0 24px; }
